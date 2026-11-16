@@ -7,11 +7,15 @@
  * NIE w bazie (brak CHECK constraintu na profiles.locale). To pozwala dodać
  * trzeci/czwarty język samym deployem kodu, bez migracji DB.
  *
- * Fallback chain dla wykrywania języka:
+ * Kolejność wyboru języka:
  *   1. profiles.locale (po zalogowaniu — najwyższy priorytet)
- *   2. localStorage 'fm_locale' (zapamiętany wybór przed loginem)
- *   3. navigator.language (preferencja przeglądarki)
- *   4. DEFAULT_LOCALE = 'pl' (ostatnia deska ratunku)
+ *   2. localStorage 'fm_locale' (zapamiętany wybór: ręczny albo z profilu)
+ *   3. ANONYMOUS_START_LOCALE = 'en' (pierwsza wizyta, nic nie zapamiętano)
+ *
+ * [fix/first-visit-en] Języka przeglądarki (navigator.language) NIE używamy:
+ * nowy gość zawsze zaczyna po angielsku, a polski włącza przełącznikiem.
+ * Start po angielsku to tylko to, co widać na ekranie — niczego nie zapisuje
+ * (ani fm_locale, ani flagi pending sync), więc nie zmienia języka profilu.
  *
  * Po zalogowaniu profile.locale ZAWSZE wygrywa — synchronizujemy
  * localStorage z profilem, żeby kolejne wizyty bez zalogowania
@@ -23,8 +27,17 @@
 // Brak zmian w bazie.
 export const SUPPORTED_LOCALES = ["pl", "en"];
 
-// Język domyślny gdy żaden z fallbacków nie pasuje.
+// Język domyślny przy NORMALIZACJI zapisanych wartości (profiles.locale z bazy,
+// wartość przekazana do persistLocale itd.), gdy wartość jest pusta albo
+// nieobsługiwana. To NIE jest język startowy strony dla nowego gościa —
+// ten określa ANONYMOUS_START_LOCALE niżej.
 export const DEFAULT_LOCALE = "pl";
+
+// [fix/first-visit-en] Język startowy strony dla gościa bez poprawnie
+// zapamiętanego wyboru (pierwsza wizyta, wyczyszczona albo uszkodzona pamięć
+// przeglądarki). Celowo osobna stała: zmiana DEFAULT_LOCALE przestawiłaby
+// też normalizację profili i zapisów.
+export const ANONYMOUS_START_LOCALE = "en";
 
 // Klucz localStorage dla zapamiętania wyboru przed loginem
 // (po loginie używamy profiles.locale i sync'ujemy localStorage do profilu).
@@ -38,7 +51,7 @@ export const LOCALE_STORAGE_KEY = "fm_locale";
 export const LOCALE_PENDING_SYNC_KEY = "fm_locale_pending_sync";
 
 /**
- * Sprowadza dowolny input (z DB, localStorage, navigator.language)
+ * Sprowadza dowolny input (z DB, localStorage, i18n.language)
  * do jednego z SUPPORTED_LOCALES albo DEFAULT_LOCALE.
  *
  * Obsługuje wariacje:
@@ -62,40 +75,47 @@ export function normalizeLocale(input) {
 }
 
 /**
- * Wykryj początkowy język dla niezalogowanego usera:
- *   localStorage 'fm_locale' → navigator.language → DEFAULT_LOCALE
+ * [fix/first-visit-en] Ścisłe rozpoznanie obsługiwanego języka — BEZ domyślnej
+ * wartości. W odróżnieniu od normalizeLocale() nie zamienia śmieci na 'pl':
+ *   "pl" / "PL" / "pl-PL" → "pl"
+ *   "en" / "en-US"        → "en"
+ *   null / "" / "de" / "null" / cokolwiek innego → null
  *
- * Wywoływane raz przy inicjalizacji i18n (src/i18n/index.js).
- * Po zalogowaniu AuthProvider nadpisuje to profilowym locale.
+ * @param {any} input
+ * @returns {string|null} — element SUPPORTED_LOCALES albo null
+ */
+export function parseSupportedLocale(input) {
+  if (typeof input !== "string") return null;
+  const raw = input.trim().toLowerCase();
+  if (!raw) return null;
+  const lang = raw.split(/[-_]/)[0];
+  return SUPPORTED_LOCALES.includes(lang) ? lang : null;
+}
+
+/**
+ * Język startowy strony przed zalogowaniem:
+ *   poprawny zapamiętany 'fm_locale' → ten język,
+ *   w każdym innym przypadku → ANONYMOUS_START_LOCALE ('en').
+ *
+ * "Każdy inny przypadek" to: pierwsza wizyta, pusta albo uszkodzona wartość,
+ * niedostępna pamięć przeglądarki. Język przeglądarki nie ma znaczenia.
+ *
+ * Funkcja tylko CZYTA — niczego nie zapisuje i nie ustawia pending sync.
+ * Wywoływana raz przy inicjalizacji i18n (src/i18n/index.js).
+ * Po zalogowaniu AuthProvider nadpisuje wynik językiem z profilu.
  *
  * @returns {string} — gwarantowany element SUPPORTED_LOCALES
  */
 export function detectInitialLocale() {
-  // 1. LocalStorage — wybór z poprzedniej wizyty (też niezalogowany)
   try {
     if (typeof window !== "undefined" && window.localStorage) {
-      const fromStorage = window.localStorage.getItem(LOCALE_STORAGE_KEY);
-      if (fromStorage) {
-        const normalized = normalizeLocale(fromStorage);
-        if (SUPPORTED_LOCALES.includes(normalized)) return normalized;
-      }
+      const remembered = parseSupportedLocale(window.localStorage.getItem(LOCALE_STORAGE_KEY));
+      if (remembered) return remembered;
     }
   } catch (e) {
-    // SSR / disabled storage — przejdź dalej
+    // pamięć przeglądarki wyłączona / niedostępna — start jak przy pierwszej wizycie
   }
-
-  // 2. Browser language preference (Accept-Language header)
-  try {
-    if (typeof navigator !== "undefined" && navigator.language) {
-      const fromBrowser = normalizeLocale(navigator.language);
-      if (SUPPORTED_LOCALES.includes(fromBrowser)) return fromBrowser;
-    }
-  } catch (e) {
-    // edge case
-  }
-
-  // 3. Default
-  return DEFAULT_LOCALE;
+  return ANONYMOUS_START_LOCALE;
 }
 
 /**

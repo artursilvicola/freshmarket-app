@@ -1,7 +1,8 @@
 import { createContext, useContext, useEffect, useState, useCallback } from "react";
 import { supabase } from "../lib/supabase";
 // [B2B Round prod-rollout / i18n MVP — Krok 2 + 3b] Synchronizacja języka:
-// po zalogowaniu profile.locale (z DB) wygrywa z localStorage / navigator,
+// po zalogowaniu profile.locale (z DB) wygrywa z localStorage i z językiem
+// startowym strony (dla nowego gościa: angielski — sam start niczego nie zapisuje),
 // CHYBA ŻE niezalogowany user właśnie wybrał inny język (pending sync flag)
 // — wtedy ten wybór nadpisuje DB.
 import i18n from "../i18n";

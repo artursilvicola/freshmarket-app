@@ -5,7 +5,8 @@
  *
  * Strategia językowa (zatwierdzona w docs/i18n/TERMINOLOGY_PL_EN.md v1.1):
  *   - Wersje PL i EN są RÓWNORZĘDNE (obie oficjalne)
- *   - Domyślny język: pl (do czasu wdrożenia detekcji/persistence)
+ *   - Język startowy dla nowego gościa: en; zapamiętany wybór (fm_locale)
+ *     i język profilu po zalogowaniu mają pierwszeństwo — patrz ./locale.js
  *   - Fallback: pl (jeśli klucz brakuje w en, pokazujemy PL — nie key)
  *
  * UWAGA: Krok 1 to TYLKO fundament — żaden komponent jeszcze nie używa
@@ -51,8 +52,9 @@ const resources = {
   },
 };
 
-// [Krok 2] Wykrywanie początkowego języka dla niezalogowanego usera:
-// localStorage 'fm_locale' → navigator.language → DEFAULT_LOCALE ('pl').
+// [Krok 2 + fix/first-visit-en] Język startowy przed zalogowaniem:
+// poprawny zapamiętany 'fm_locale' → ten język, w każdym innym przypadku 'en'
+// (język przeglądarki nie jest brany pod uwagę).
 // Po zalogowaniu AuthProvider nadpisze przez i18n.changeLanguage(profile.locale).
 const initialLocale = detectInitialLocale();
 
@@ -60,7 +62,7 @@ i18n
   .use(initReactI18next)
   .init({
     resources,
-    lng: initialLocale,         // Krok 2: detect z localStorage / navigator.
+    lng: initialLocale,         // zapamiętany wybór albo 'en' przy pierwszej wizycie
     // [Krok 4] Wyłączamy fallback PL→EN i EN→PL. Jeśli klucz brakuje
     // w wybranym języku, i18next pokaże surowy klucz (np. 'login.title')
     // zamiast maskować innym językiem. Symetrię pl/en wymuszamy świadomie,
