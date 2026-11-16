@@ -10,11 +10,15 @@
  * Kolejność wyboru języka:
  *   1. profiles.locale (po zalogowaniu — najwyższy priorytet)
  *   2. localStorage 'fm_locale' (zapamiętany wybór: ręczny albo z profilu)
- *   3. ANONYMOUS_START_LOCALE = 'en' (pierwsza wizyta, nic nie zapamiętano)
+ *   3. navigator.language, jeśli to język obsługiwany (polska przeglądarka → pl,
+ *      angielska → en)
+ *   4. ANONYMOUS_START_LOCALE = 'en' (przeglądarka w każdym innym języku)
  *
- * [fix/first-visit-en] Języka przeglądarki (navigator.language) NIE używamy:
- * nowy gość zawsze zaczyna po angielsku, a polski włącza przełącznikiem.
- * Start po angielsku to tylko to, co widać na ekranie — niczego nie zapisuje
+ * [fix/first-visit-en] Jedyna zmiana względem poprzedniej wersji to krok 4:
+ * gość z przeglądarką w języku nieobsługiwanym (niemiecki, ukraiński, rumuński…)
+ * widział stronę po polsku, bo krok 3 kończył się na DEFAULT_LOCALE. Teraz
+ * widzi ją po angielsku. Polska przeglądarka nadal daje polski, angielska angielski.
+ * Język startowy to tylko to, co widać na ekranie — niczego nie zapisuje
  * (ani fm_locale, ani flagi pending sync), więc nie zmienia języka profilu.
  *
  * Po zalogowaniu profile.locale ZAWSZE wygrywa — synchronizujemy
@@ -33,10 +37,11 @@ export const SUPPORTED_LOCALES = ["pl", "en"];
 // ten określa ANONYMOUS_START_LOCALE niżej.
 export const DEFAULT_LOCALE = "pl";
 
-// [fix/first-visit-en] Język startowy strony dla gościa bez poprawnie
-// zapamiętanego wyboru (pierwsza wizyta, wyczyszczona albo uszkodzona pamięć
-// przeglądarki). Celowo osobna stała: zmiana DEFAULT_LOCALE przestawiłaby
-// też normalizację profili i zapisów.
+// [fix/first-visit-en] Język startowy strony dla gościa, u którego nie ma ani
+// poprawnie zapamiętanego wyboru, ani obsługiwanego języka przeglądarki —
+// czyli w praktyce dla firmy zagranicznej przy pierwszym kontakcie.
+// Celowo osobna stała: zmiana DEFAULT_LOCALE przestawiłaby też normalizację
+// profili i zapisów.
 export const ANONYMOUS_START_LOCALE = "en";
 
 // Klucz localStorage dla zapamiętania wyboru przed loginem
@@ -51,7 +56,7 @@ export const LOCALE_STORAGE_KEY = "fm_locale";
 export const LOCALE_PENDING_SYNC_KEY = "fm_locale_pending_sync";
 
 /**
- * Sprowadza dowolny input (z DB, localStorage, i18n.language)
+ * Sprowadza dowolny input (z DB, localStorage, navigator.language)
  * do jednego z SUPPORTED_LOCALES albo DEFAULT_LOCALE.
  *
  * Obsługuje wariacje:
@@ -94,11 +99,13 @@ export function parseSupportedLocale(input) {
 
 /**
  * Język startowy strony przed zalogowaniem:
- *   poprawny zapamiętany 'fm_locale' → ten język,
- *   w każdym innym przypadku → ANONYMOUS_START_LOCALE ('en').
+ *   1. poprawny zapamiętany 'fm_locale' → ten język,
+ *   2. język przeglądarki (navigator.language), jeśli obsługiwany:
+ *      polska → 'pl', angielska → 'en',
+ *   3. w każdym innym przypadku → ANONYMOUS_START_LOCALE ('en').
  *
- * "Każdy inny przypadek" to: pierwsza wizyta, pusta albo uszkodzona wartość,
- * niedostępna pamięć przeglądarki. Język przeglądarki nie ma znaczenia.
+ * Pusta albo uszkodzona wartość 'fm_locale' i niedostępna pamięć przeglądarki
+ * są traktowane jak brak zapamiętanego wyboru — decyduje krok 2, potem 3.
  *
  * Funkcja tylko CZYTA — niczego nie zapisuje i nie ustawia pending sync.
  * Wywoływana raz przy inicjalizacji i18n (src/i18n/index.js).
@@ -115,6 +122,16 @@ export function detectInitialLocale() {
   } catch (e) {
     // pamięć przeglądarki wyłączona / niedostępna — start jak przy pierwszej wizycie
   }
+
+  try {
+    if (typeof navigator !== "undefined") {
+      const fromBrowser = parseSupportedLocale(navigator.language);
+      if (fromBrowser) return fromBrowser;
+    }
+  } catch (e) {
+    // brak dostępu do języka przeglądarki — jak przy języku nieobsługiwanym
+  }
+
   return ANONYMOUS_START_LOCALE;
 }
 

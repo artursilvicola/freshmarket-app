@@ -2,13 +2,15 @@ import React from "react";
 import { create, act } from "react-test-renderer";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-// [fix/first-visit-en] Pierwsza wizyta po angielsku — na PRAWDZIWYM i18next, przełączniku
-// języka i AuthProviderze (podstawiona jest tylko baza Supabase i pamięć przeglądarki):
-//   - nowy gość z polską przeglądarką widzi angielski, a start niczego nie zapisuje,
+// [fix/first-visit-en] Pierwszy kontakt firmy ZAGRANICZNEJ (przeglądarka w języku
+// nieobsługiwanym, tu: niemiecka) — na PRAWDZIWYM i18next, przełączniku języka
+// i AuthProviderze (podstawiona jest tylko baza Supabase i pamięć przeglądarki):
+//   - nowy gość widzi angielski (poprzednio polski), a start niczego nie zapisuje,
 //   - ręczny wybór PL/EN zostaje po odświeżeniu,
 //   - po zalogowaniu wygrywa język zapisany w profilu, a sam start po angielsku
 //     NIE nadpisuje profilu (brak zapisu do profiles, brak pending sync),
 //   - ręczny wybór przed logowaniem nadal synchronizuje się z profilem jak dotąd.
+// Gość z polską przeglądarką (polski jak dotąd): src/auth/firstVisitLocalePl.test.jsx.
 
 const h = vi.hoisted(() => ({ session: null, profile: null, updates: [], updateError: null, selects: 0 }));
 
@@ -45,9 +47,9 @@ let tree = null;
 const flush = async () => { for (let i = 0; i < 8; i += 1) { await act(async () => { await Promise.resolve(); }); } };
 
 beforeAll(async () => {
-  // Nowy gość: pusta pamięć, przeglądarka i system po polsku. Dopiero teraz ładujemy aplikację.
+  // Nowy gość z zagranicy: pusta pamięć, przeglądarka i system po niemiecku. Dopiero teraz ładujemy aplikację.
   vi.stubGlobal("window", { localStorage: storage });
-  vi.stubGlobal("navigator", { language: "pl-PL", languages: ["pl-PL", "pl", "en-US", "en"] });
+  vi.stubGlobal("navigator", { language: "de-DE", languages: ["de-DE", "de"] });
   vi.spyOn(console, "log").mockImplementation(() => {});
   i18n = (await import("../i18n")).default;
   locale = await import("../i18n/locale");
@@ -100,8 +102,8 @@ const supplier = (over = {}) => ({
 });
 const localeUpdates = () => h.updates.filter((u) => u.table === "profiles" && "locale" in u.patch);
 
-describe("pierwsza wizyta — prawdziwe uruchomienie i18n", () => {
-  it("polska przeglądarka, pusta pamięć → strona startuje po angielsku", () => {
+describe("pierwsza wizyta firmy zagranicznej — prawdziwe uruchomienie i18n", () => {
+  it("niemiecka przeglądarka, pusta pamięć → strona startuje po angielsku (poprzednio po polsku)", () => {
     expect(startLanguage).toBe("en");
   });
 

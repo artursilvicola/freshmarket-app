@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // [fix/first-visit-en] Język startowy strony przed zalogowaniem:
-//   - brak poprawnie zapamiętanego wyboru → angielski, bez względu na język przeglądarki,
 //   - poprawny zapamiętany wybór (fm_locale) → ten język,
+//   - bez zapamiętanego wyboru decyduje przeglądarka: polska → polski, angielska → angielski
+//     (jak dotąd), a KAŻDA INNA → angielski (poprzednio polski — to jest ta poprawka),
 //   - sam start niczego nie zapisuje (ani fm_locale, ani pending sync).
 // Tu sprawdzamy funkcje z locale.js oraz to, że src/i18n/index.js uruchamia i18next
 // dokładnie z tym językiem. Zachowanie na prawdziwym i18next, przełączniku i logowaniu:
@@ -46,10 +47,10 @@ function makeStorage(initial = {}) {
 }
 
 /** Podstawia pamięć przeglądarki i język przeglądarki. */
-function browser({ stored, language = "pl-PL", languages } = {}) {
+function browser({ stored, language = "de-DE", languages } = {}) {
   const storage = makeStorage(stored === undefined ? {} : { [LOCALE_STORAGE_KEY]: stored });
   vi.stubGlobal("window", { localStorage: storage });
-  vi.stubGlobal("navigator", { language, languages: languages || [language] });
+  vi.stubGlobal("navigator", { language, languages: languages || (language ? [language] : []) });
   return storage;
 }
 
@@ -89,87 +90,129 @@ describe("parseSupportedLocale — ścisłe rozpoznanie, bez wartości domyślne
   ])("%j → null", (input) => { expect(parseSupportedLocale(input)).toBeNull(); });
 });
 
-describe("detectInitialLocale — pierwsza wizyta zawsze po angielsku", () => {
+describe("detectInitialLocale — pierwsza wizyta wg przeglądarki: polska → pl, każda inna → en", () => {
   it.each([
-    ["pl-PL"], ["pl"], ["en-US"], ["en-GB"], ["de-DE"], ["uk-UA"], ["fr"], [""], [undefined],
-  ])("pusta pamięć, przeglądarka %j → en", (language) => {
+    ["pl-PL", "pl"], ["pl", "pl"], ["PL", "pl"], ["pl_PL", "pl"],
+    ["en-US", "en"], ["en-GB", "en"], ["en", "en"],
+    ["de-DE", "en"], ["de", "en"], ["uk-UA", "en"], ["ro-RO", "en"], ["hu-HU", "en"], ["ru-RU", "en"],
+    ["fr", "en"], ["es-ES", "en"], ["it-IT", "en"], ["nl-NL", "en"], ["tr-TR", "en"], ["zh-CN", "en"],
+    ["", "en"], [undefined, "en"], [null, "en"], ["plk", "en"], ["polski", "en"],
+  ])("pusta pamięć, przeglądarka %j → %j", (language, expected) => {
     browser({ language });
-    expect(detectInitialLocale()).toBe("en");
+    expect(detectInitialLocale()).toBe(expected);
   });
 
-  it("lista języków przeglądarki z polskim na pierwszym miejscu też nie ma znaczenia", () => {
+  it("firma zagraniczna z przeglądarką w języku nieobsługiwanym NIE dostaje już polskiego (poprzednio DEFAULT_LOCALE)", () => {
+    browser({ language: "de-DE" });
+    expect(detectInitialLocale()).toBe("en");
+    expect(normalizeLocale("de-DE")).toBe("pl"); // normalizacja zapisów bez zmian — to nie ona wybiera start
+  });
+
+  it("decyduje główny język przeglądarki (navigator.language), jak dotąd — nie dalsze pozycje listy", () => {
+    browser({ language: "de-DE", languages: ["de-DE", "de", "pl-PL", "pl"] });
+    expect(detectInitialLocale()).toBe("en");
     browser({ language: "pl-PL", languages: ["pl-PL", "pl", "en-US", "en"] });
+    expect(detectInitialLocale()).toBe("pl");
+  });
+
+  it("brak obiektu navigator → en", () => {
+    vi.stubGlobal("window", { localStorage: makeStorage() });
+    vi.stubGlobal("navigator", undefined);
     expect(detectInitialLocale()).toBe("en");
   });
 
-  it("nie czyta języka przeglądarki w ogóle", () => {
-    const storage = makeStorage();
-    vi.stubGlobal("window", { localStorage: storage });
+  it("odczyt języka przeglądarki rzuca wyjątek → en", () => {
+    vi.stubGlobal("window", { localStorage: makeStorage() });
     const nav = {};
-    const read = vi.fn(() => "pl-PL");
-    Object.defineProperty(nav, "language", { get: read });
-    Object.defineProperty(nav, "languages", { get: read });
+    Object.defineProperty(nav, "language", { get() { throw new Error("blocked"); } });
     vi.stubGlobal("navigator", nav);
     expect(detectInitialLocale()).toBe("en");
-    expect(read).not.toHaveBeenCalled();
   });
 });
 
-describe("detectInitialLocale — zapamiętany wybór ma pierwszeństwo", () => {
+describe("detectInitialLocale — zapamiętany wybór ma pierwszeństwo przed przeglądarką", () => {
   it.each([
     ["pl", "en-US", "pl"],
+    ["pl", "de-DE", "pl"],
     ["pl", "pl-PL", "pl"],
     ["en", "pl-PL", "en"],
     ["en", "en-US", "en"],
+    ["en", "de-DE", "en"],
     ["PL", "en-US", "pl"],
     ["en-US", "pl-PL", "en"],
   ])("zapisane %j, przeglądarka %j → %j", (stored, language, expected) => {
     browser({ stored, language });
     expect(detectInitialLocale()).toBe(expected);
   });
+
+  it("przy poprawnym zapamiętanym wyborze język przeglądarki nie jest w ogóle czytany", () => {
+    vi.stubGlobal("window", { localStorage: makeStorage({ [LOCALE_STORAGE_KEY]: "en" }) });
+    const nav = {};
+    const read = vi.fn(() => "pl-PL");
+    Object.defineProperty(nav, "language", { get: read });
+    vi.stubGlobal("navigator", nav);
+    expect(detectInitialLocale()).toBe("en");
+    expect(read).not.toHaveBeenCalled();
+  });
 });
 
-describe("detectInitialLocale — uszkodzona albo niedostępna pamięć → angielski", () => {
-  it.each([
-    [""], ["   "], ["de"], ["de-DE"], ["null"], ["undefined"], ["[object Object]"], ["1"], ["polski"], ["{\"lang\":\"pl\"}"],
-  ])("zapisane %j, przeglądarka polska → en", (stored) => {
+describe("detectInitialLocale — uszkodzona albo niedostępna pamięć: decyduje przeglądarka", () => {
+  const BAD = [[""], ["   "], ["de"], ["de-DE"], ["null"], ["undefined"], ["[object Object]"], ["1"], ["polski"], ["{\"lang\":\"pl\"}"]];
+
+  it.each(BAD)("zapisane %j, przeglądarka polska → pl", (stored) => {
     browser({ stored, language: "pl-PL" });
+    expect(detectInitialLocale()).toBe("pl");
+  });
+
+  it.each(BAD)("zapisane %j, przeglądarka niemiecka → en (poprzednio pl)", (stored) => {
+    browser({ stored, language: "de-DE" });
     expect(detectInitialLocale()).toBe("en");
   });
 
-  it("odczyt z pamięci rzuca wyjątek → en", () => {
-    const storage = makeStorage({ [LOCALE_STORAGE_KEY]: "pl" });
+  it.each(BAD)("zapisane %j, przeglądarka angielska → en", (stored) => {
+    browser({ stored, language: "en-US" });
+    expect(detectInitialLocale()).toBe("en");
+  });
+
+  it.each([["pl-PL", "pl"], ["de-DE", "en"], ["en-US", "en"]])("odczyt z pamięci rzuca wyjątek, przeglądarka %j → %j", (language, expected) => {
+    const storage = makeStorage({ [LOCALE_STORAGE_KEY]: language === "pl-PL" ? "en" : "pl" });
     storage.getItem = vi.fn(() => { throw new Error("SecurityError"); });
     vi.stubGlobal("window", { localStorage: storage });
-    vi.stubGlobal("navigator", { language: "pl-PL" });
-    expect(detectInitialLocale()).toBe("en");
+    vi.stubGlobal("navigator", { language });
+    expect(detectInitialLocale()).toBe(expected);
   });
 
-  it("sam dostęp do window.localStorage rzuca wyjątek (zablokowane dane witryn) → en", () => {
+  it.each([["pl-PL", "pl"], ["de-DE", "en"]])("sam dostęp do window.localStorage rzuca wyjątek (zablokowane dane witryn), przeglądarka %j → %j", (language, expected) => {
     const win = {};
     Object.defineProperty(win, "localStorage", { get() { throw new Error("SecurityError"); } });
     vi.stubGlobal("window", win);
-    vi.stubGlobal("navigator", { language: "pl-PL" });
-    expect(detectInitialLocale()).toBe("en");
+    vi.stubGlobal("navigator", { language });
+    expect(detectInitialLocale()).toBe(expected);
   });
 
-  it("brak localStorage → en", () => {
+  it.each([["pl-PL", "pl"], ["de-DE", "en"]])("brak localStorage, przeglądarka %j → %j", (language, expected) => {
     vi.stubGlobal("window", { localStorage: null });
-    vi.stubGlobal("navigator", { language: "pl-PL" });
-    expect(detectInitialLocale()).toBe("en");
+    vi.stubGlobal("navigator", { language });
+    expect(detectInitialLocale()).toBe(expected);
   });
 
-  it("brak window (uruchomienie poza przeglądarką) → en", () => {
+  it.each([["pl-PL", "pl"], ["de-DE", "en"]])("brak window, przeglądarka %j → %j", (language, expected) => {
     vi.stubGlobal("window", undefined);
-    vi.stubGlobal("navigator", { language: "pl-PL" });
+    vi.stubGlobal("navigator", { language });
+    expect(detectInitialLocale()).toBe(expected);
+  });
+
+  it("brak window i brak navigator (uruchomienie poza przeglądarką) → en", () => {
+    vi.stubGlobal("window", undefined);
+    vi.stubGlobal("navigator", undefined);
     expect(detectInitialLocale()).toBe("en");
   });
 });
 
-describe("start po angielsku to nie jest zapisany wybór", () => {
-  it("detectInitialLocale niczego nie zapisuje i nie ustawia pending sync", () => {
-    const storage = browser({ language: "pl-PL" });
-    expect(detectInitialLocale()).toBe("en");
+describe("język startowy to nie jest zapisany wybór", () => {
+  it.each([["pl-PL", "pl"], ["de-DE", "en"], ["en-US", "en"]])("przeglądarka %j: start %j, nic nie zapisane, brak pending sync", (language, expected) => {
+    const storage = browser({ language });
+    expect(detectInitialLocale()).toBe(expected);
     expect(storage.setItem).not.toHaveBeenCalled();
     expect(storage.removeItem).not.toHaveBeenCalled();
     expect(storage.dump()).toEqual({});
@@ -177,7 +220,7 @@ describe("start po angielsku to nie jest zapisany wybór", () => {
   });
 
   it("uszkodzonej wartości nie poprawia ani nie kasuje", () => {
-    const storage = browser({ stored: "de", language: "pl-PL" });
+    const storage = browser({ stored: "de", language: "de-DE" });
     expect(detectInitialLocale()).toBe("en");
     expect(storage.setItem).not.toHaveBeenCalled();
     expect(storage.removeItem).not.toHaveBeenCalled();
@@ -194,7 +237,7 @@ describe("start po angielsku to nie jest zapisany wybór", () => {
   });
 
   it("ręczny wybór EN przed logowaniem: po odświeżeniu nadal EN", () => {
-    const storage = browser({ stored: "pl", language: "pl-PL" });
+    const storage = browser({ language: "pl-PL" });
     expect(detectInitialLocale()).toBe("pl");
     markLocaleForSync("en");
     expect(storage.dump()).toEqual({ [LOCALE_STORAGE_KEY]: "en", [LOCALE_PENDING_SYNC_KEY]: "1" });
@@ -219,27 +262,29 @@ describe("src/i18n/index.js uruchamia i18next z językiem startowym", () => {
     return h.init[0];
   }
 
-  it("pierwsza wizyta, przeglądarka polska → lng en, nic nie zapisane", async () => {
+  it("pierwsza wizyta, przeglądarka polska → lng pl (jak dotąd), nic nie zapisane", async () => {
     const storage = browser({ language: "pl-PL" });
     const opts = await startApp();
-    expect(opts.lng).toBe("en");
+    expect(opts.lng).toBe("pl");
     expect(storage.setItem).not.toHaveBeenCalled();
     expect(storage.removeItem).not.toHaveBeenCalled();
     expect(storage.dump()).toEqual({});
   });
 
-  it("pierwsza wizyta, przeglądarka angielska → lng en", async () => {
+  it("pierwsza wizyta, przeglądarka angielska → lng en (jak dotąd)", async () => {
     browser({ language: "en-US" });
     expect((await startApp()).lng).toBe("en");
   });
 
-  it("pierwsza wizyta, przeglądarka w nieobsługiwanym języku → lng en", async () => {
-    browser({ language: "de-DE" });
+  it.each([["de-DE"], ["uk-UA"], ["ro-RO"], ["hu-HU"], ["fr-FR"]])("pierwsza wizyta, przeglądarka %j → lng en (poprzednio pl), nic nie zapisane", async (language) => {
+    const storage = browser({ language });
     expect((await startApp()).lng).toBe("en");
+    expect(storage.setItem).not.toHaveBeenCalled();
+    expect(storage.dump()).toEqual({});
   });
 
-  it("zapamiętany polski → lng pl, także przy angielskiej przeglądarce", async () => {
-    const storage = browser({ stored: "pl", language: "en-US" });
+  it("zapamiętany polski → lng pl, także przy niemieckiej przeglądarce", async () => {
+    const storage = browser({ stored: "pl", language: "de-DE" });
     expect((await startApp()).lng).toBe("pl");
     expect(storage.setItem).not.toHaveBeenCalled();
   });
@@ -249,17 +294,21 @@ describe("src/i18n/index.js uruchamia i18next z językiem startowym", () => {
     expect((await startApp()).lng).toBe("en");
   });
 
-  it("uszkodzona wartość w pamięci → lng en", async () => {
+  it("uszkodzona wartość w pamięci: polska przeglądarka → lng pl, niemiecka → lng en", async () => {
     browser({ stored: "de", language: "pl-PL" });
+    expect((await startApp()).lng).toBe("pl");
+    browser({ stored: "de", language: "de-DE" });
     expect((await startApp()).lng).toBe("en");
   });
 
-  it("pamięć przeglądarki niedostępna → lng en", async () => {
-    const win = {};
-    Object.defineProperty(win, "localStorage", { get() { throw new Error("SecurityError"); } });
-    vi.stubGlobal("window", win);
-    vi.stubGlobal("navigator", { language: "pl-PL" });
-    expect((await startApp()).lng).toBe("en");
+  it("pamięć przeglądarki niedostępna: polska przeglądarka → lng pl, niemiecka → lng en", async () => {
+    for (const [language, expected] of [["pl-PL", "pl"], ["de-DE", "en"]]) {
+      const win = {};
+      Object.defineProperty(win, "localStorage", { get() { throw new Error("SecurityError"); } });
+      vi.stubGlobal("window", win);
+      vi.stubGlobal("navigator", { language });
+      expect((await startApp()).lng).toBe(expected);
+    }
   });
 
   it("brakujące tłumaczenia nadal nie są maskowane drugim językiem (fallbackLng bez zmian)", async () => {
