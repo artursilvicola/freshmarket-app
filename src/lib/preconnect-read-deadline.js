@@ -4,8 +4,9 @@
 // (funkcje preconnect_reservation_hold i expire_legacy_sends_14d_at). Zgodność stałych z plikiem
 // migracji pilnuje test src/lib/preconnect-read-deadline.test.js — zmiana po jednej stronie go wywraca.
 //
-// Reguła (decyzja Artura 03.12.2026): do 31.01.2027 włącznie brak odczytu po 14 dniach nie wygasza
-// propozycji i nie zwalnia rezerwacji kredytu. Termin = późniejsza z dat:
+// Reguła (decyzje Artura 03.12.2026): do 31.01.2027 włącznie brak odczytu po 14 dniach nie wygasza
+// propozycji i nie zwalnia rezerwacji kredytu, a potem kupcy mają jeszcze 14 dni — razem do 14.02.2027
+// włącznie. Termin = późniejsza z dat:
 //   • dzień mailingu + 14 dni,
 //   • koniec wstrzymania (01.02.2027) + RESERVATION_HOLD_DAYS_AFTER.
 // Daty poniżej to „dzień graniczny”: propozycja wygasa z początkiem tego dnia, więc ostatni pełny
@@ -19,10 +20,9 @@ export const RESERVATION_HOLD_END_DAY = "2027-02-01";
 export const RESERVATION_HOLD_END_UTC = "2027-01-31T23:00:00Z";
 /**
  * Dodatkowe dni po końcu wstrzymania dla propozycji zaległych (starszych niż 14 dni).
- * 0 = wygasają 1 lutego, 14 = dopiero 15 lutego. OTWARTA DECYZJA Artura — musi być równe
- * `days_after` w migracji.
+ * 14 = wygasają dopiero 15 lutego (decyzja Artura z 03.12.2026). Musi być równe `days_after` w migracji.
  */
-export const RESERVATION_HOLD_DAYS_AFTER = 0;
+export const RESERVATION_HOLD_DAYS_AFTER = 14;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 

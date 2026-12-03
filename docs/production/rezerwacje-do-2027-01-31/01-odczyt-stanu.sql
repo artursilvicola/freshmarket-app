@@ -3,7 +3,7 @@
 -- Pytania, na które odpowiada:
 --   1. która wersja funkcji wygaszającej jest na produkcji (skrót md5 treści, uprawnienia),
 --   2. ile jest nierozliczonych rezerwacji (status sent bez znacznika pobrania) i kiedy mija ich 14 dni,
---   3. czy dostawcy z rezerwacjami mają pakiet z wolnym kredytem ważny dziś i 31.01.2027
+--   3. czy dostawcy z rezerwacjami mają pakiet z wolnym kredytem ważny dziś i 31.01.2027 (dokładna lista pakietów: 07-pakiety-odczyt.sql)
 --      (rozliczenie wybiera pakiet ważny W DNIU ODCZYTU — po wygaśnięciu pakietu odczyt nie pobierze kredytu).
 with params as (
   select now() as teraz,

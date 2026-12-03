@@ -65,7 +65,7 @@ describe("PageWysylki — Sieci handlowe: tylko własne wysyłki dostawcy", () =
 
 const dashProps = { offers: [], nav: () => {}, rem: 4, wallet: { balance: 0, transactions: [] }, refundNotifs: [], dismissRefund: () => {}, fmSettings: null, accountId: "s1", co: { id: "co1" }, pkgMax: 5, pkgUsed: 1 };
 
-// [fix/preconnect-reservation-hold] Do 31.01.2027 włącznie obowiązuje wstrzymanie zwalniania rezerwacji, więc zwykłą
+// [fix/preconnect-reservation-hold] Do 14.02.2027 włącznie rezerwacje są chronione (wstrzymanie do 31.01.2027 + 14 dni), więc zwykłą
 // regułę 14 dni sprawdzamy na datach PO wstrzymaniu (marzec–listopad 2027), a regułę przejściową w osobnym bloku niżej.
 describe("PageDashboard — reguła 14 dni od daty mailingu (po wstrzymaniu, daty 2027)", () => {
   const AFTER_NOW = "2027-03-29T10:00:00";
@@ -131,15 +131,15 @@ describe("PageDashboard — reguła 14 dni od daty mailingu (po wstrzymaniu, dat
 });
 
 // [fix/preconnect-reservation-hold] W trakcie wstrzymania ekran podaje prawdziwy termin (ostatni dzień włącznie),
-// a nie „14 dni”. Oczekiwane daty liczymy z modułu terminu, żeby test był dobry dla obu wariantów pytania o 1 lutego.
-describe("PageDashboard — wstrzymanie zwalniania rezerwacji do 31.01.2027", () => {
+// a nie „14 dni”. Oczekiwane daty liczymy z modułu terminu; decyzja Artura z 03.12.2026: ochrona do 14.02.2027 włącznie.
+describe("PageDashboard — ochrona rezerwacji do 14.02.2027 (wstrzymanie do 31.01.2027 + 14 dni)", () => {
   const fmt = (d) => `${String(d.getDate()).padStart(2, "0")}.${String(d.getMonth() + 1).padStart(2, "0")}.${d.getFullYear()}`;
   const holdLast = fmt(readLastDay(new Date(2026, 11, 1)));
   beforeAll(() => vi.setSystemTime(new Date("2026-12-03T10:00:00")));
   afterAll(() => vi.setSystemTime(new Date("2026-09-28T10:00:00")));
 
-  it("termin wstrzymania to 31.01.2027 (albo 14.02.2027 w wariancie z dodatkowymi 14 dniami)", () => {
-    expect(["31.01.2027", "14.02.2027"]).toContain(holdLast);
+  it("ostatni dzień ochrony rezerwacji to 14.02.2027", () => {
+    expect(holdLast).toBe("14.02.2027");
   });
   it("po realnym mailingu 01.12: czeka do końca wstrzymania włącznie, bez „14 dni”", () => {
     const sent = { ...own, id: "h1", sendDate: "2026-11-25", createdAt: "2026-11-25T10:00:00", mailingSentAt: "2026-12-01" };

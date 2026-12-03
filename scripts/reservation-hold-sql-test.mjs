@@ -175,7 +175,9 @@ try {
       to_char(hold_until at time zone 'Europe/Warsaw', 'YYYY-MM-DD HH24:MI:SS') waw,
       to_char(hold_until at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') utc, days_after from public.preconnect_reservation_hold()`);
     assert.equal(r.utc_ok, true); assert.equal(r.waw, "2027-02-01 00:00:00");
-    assert.ok([0, 14].includes(r.days_after), "days_after musi być 0 albo 14");
+    assert.equal(r.days_after, 14, "decyzja Artura z 03.12.2026: dodatkowe 14 dni");
+    const floor = await one(`select to_char((hold_until + make_interval(days => days_after)) at time zone 'Europe/Warsaw', 'YYYY-MM-DD HH24:MI:SS') waw, to_char((hold_until + make_interval(days => days_after)) at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') utc from public.preconnect_reservation_hold()`);
+    assert.equal(floor.waw, "2027-02-15 00:00:00"); assert.equal(floor.utc, "2027-02-14T23:00:00Z");
     assert.equal(/RESERVATION_HOLD_END_UTC = "([^"]+)"/.exec(frontSrc)?.[1], r.utc, "front: RESERVATION_HOLD_END_UTC");
     assert.equal(/RESERVATION_HOLD_END_DAY = "([^"]+)"/.exec(frontSrc)?.[1], r.waw.slice(0, 10), "front: RESERVATION_HOLD_END_DAY");
     assert.equal(Number(/RESERVATION_HOLD_DAYS_AFTER = (\d+);/.exec(frontSrc)?.[1]), r.days_after, "front: RESERVATION_HOLD_DAYS_AFTER");
@@ -299,7 +301,7 @@ try {
     assert.equal(meta.secdef, true); assert.equal(meta.cfg, expireBefore.cfg);
     assert.notEqual(meta.md5, expireBefore.md5, "to nie jest treść z 044");
     const src = (await one(`select prosrc from pg_proc where oid = 'public.expire_legacy_sends_14d()'::regprocedure`)).prosrc;
-    assert.match(src, /timestamp '2027-02-01 00:00:00' at time zone 'Europe\/Warsaw'/);
+    assert.match(src, /timestamp '2027-02-15 00:00:00' at time zone 'Europe\/Warsaw'/);
     assert.match(src, /and s\.status = 'sent';/);
     const n = await asRole("authenticated", UID, async () => Number((await one(`select public.expire_legacy_sends_14d() n`)).n));
     assert.equal(n, 0);

@@ -137,7 +137,7 @@ export default {
           "**Proformy** (Dashboard / Rozliczenia): dostawca generuje proformę przy wyborze przelewu; po zaksięgowaniu wpłaty kliknij **Oznacz opłaconą → aktywuj pakiet**.",
           "**PayU**: płatności online aktywują pakiet automatycznie; status widzisz w Rozliczeniach (opłacone / oczekujące / błędy).",
           "**Rozliczenia**: przegląd proform, płatności PayU i pakietów kredytów per dostawca (kupiono, wykorzystane, pozostałe, ważne do).",
-          "Wygaszanie po 14 dniach i zwolnienie rezerwacji działa automatycznie; do 31.01.2027 włącznie wygaszanie jest wstrzymane (nieodczytane propozycje zostają wysłane, rezerwacje nie są zwalniane); powiadomienie e-mail do dostawcy po pierwszym odczycie — jedno na propozycję.",
+          "Wygaszanie po 14 dniach i zwolnienie rezerwacji działa automatycznie; do 14.02.2027 włącznie wygaszanie jest wstrzymane (nieodczytane propozycje zostają wysłane, rezerwacje nie są zwalniane); powiadomienie e-mail do dostawcy po pierwszym odczycie — jedno na propozycję.",
         ],
       },
       {
@@ -320,7 +320,7 @@ export default {
           "**Pro formas** (Dashboard / Settlements): the supplier generates a pro forma when choosing bank transfer; once the payment is booked click **Mark as paid → activate package**.",
           "**PayU**: online payments activate the package automatically; the status is shown in Settlements (paid / pending / errors).",
           "**Settlements**: overview of pro formas, PayU payments and credit packages per supplier (bought, used, remaining, valid until).",
-          "Expiry after 14 days and reservation release run automatically; until 31 January 2027 inclusive expiry is paused (unread proposals stay sent, reservations are not released); the e-mail notification to the supplier after the first read is sent once per proposal.",
+          "Expiry after 14 days and reservation release run automatically; until 14 February 2027 inclusive expiry is paused (unread proposals stay sent, reservations are not released); the e-mail notification to the supplier after the first read is sent once per proposal.",
         ],
       },
       {

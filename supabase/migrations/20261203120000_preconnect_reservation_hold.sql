@@ -1,10 +1,11 @@
 -- ===================================================================
--- 20261203120000 — REZERWACJE PRECONNECT DO 31.01.2027 WŁĄCZNIE
+-- 20261203120000 — REZERWACJE PRECONNECT: WSTRZYMANIE DO 31.01.2027 + 14 DNI (OCHRONA DO 14.02.2027 WŁĄCZNIE)
 -- [fix/preconnect-reservation-hold]
 --
--- Decyzja Artura z 03.12.2026: do 31.01.2027 włącznie (czas Europe/Warsaw) brak odczytu
--- po 14 dniach NIE wygasza propozycji i NIE zwalnia rezerwacji kredytu. Wejście kupca nadal
--- rozlicza kredyt raz, tak jak dotąd (funkcje odczytu i rozliczenia są NIETKNIĘTE).
+-- Decyzje Artura z 03.12.2026: do 31.01.2027 włącznie (czas Europe/Warsaw) brak odczytu po 14 dniach
+-- NIE wygasza propozycji i NIE zwalnia rezerwacji kredytu, a po tej dacie kupcy dostają jeszcze 14 dni.
+-- Łącznie: nic nie wygasa do 14.02.2027 włącznie; najwcześniejsze wygaśnięcie = 15.02.2027 00:00 Warszawa.
+-- Wejście kupca nadal rozlicza kredyt raz, tak jak dotąd (funkcje odczytu i rozliczenia są NIETKNIĘTE).
 --
 -- Co zmienia ta migracja:
 --   1) nowa funkcja ze stałymi wstrzymania: public.preconnect_reservation_hold(),
@@ -17,11 +18,9 @@
 -- Reguła: termin wygaśnięcia = późniejsza z dat (kotwica mailingu + 14 dni) oraz
 -- (koniec wstrzymania + days_after). Propozycja wygasa dopiero, gdy ten termin minął.
 --   • koniec wstrzymania = 2027-02-01 00:00:00 czasu Europe/Warsaw (= 2027-01-31 23:00:00 UTC),
---   • days_after = 0  → 1 lutego zaległe propozycje (starsze niż 14 dni) wygasają od razu,
---     days_after = 14 → zaległe dostają jeszcze 14 dni (do 15.02.2027 00:00 Warszawa).
---     ⚠️ Wartość days_after to OTWARTA DECYZJA Artura (pytanie P1 we wspólnej notatce).
---     Zmiana tej jednej liczby = nowy commit i nowe review. Do 31.01.2027 obie wartości
---     działają identycznie, więc wdrożenie przed 15.12.2026 nie zależy od tej odpowiedzi.
+--   • days_after = 14 → po końcu wstrzymania zaległe propozycje dostają jeszcze 14 dni:
+--     granica = 15.02.2027 00:00:00 Europe/Warsaw (= 2027-02-14 23:00:00 UTC). Decyzja Artura z 03.12.2026 (P1).
+--     Propozycje z późniejszym zwykłym terminem (mailing + 14 dni po tej granicy) nie są skracane.
 --
 -- Czego NIE robi:
 --   • nie zmienia żadnych danych (zero UPDATE/INSERT/DELETE w migracji),
@@ -52,13 +51,13 @@ stable
 set search_path = public
 as $$
   select (timestamp '2027-02-01 00:00:00' at time zone 'Europe/Warsaw') as hold_until,
-         0 as days_after;
+         14 as days_after;
 $$;
 
 comment on function public.preconnect_reservation_hold() is
   '[fix/preconnect-reservation-hold] Stałe wstrzymania zwalniania rezerwacji PreConnect: '
-  'hold_until = 01.02.2027 00:00 Europe/Warsaw (rezerwacje trzymane do 31.01.2027 włącznie), '
-  'days_after = dodatkowe dni po końcu wstrzymania dla propozycji zaległych.';
+  'hold_until = 01.02.2027 00:00 Europe/Warsaw (koniec wstrzymania), days_after = dodatkowe dni dla kupców. '
+  'Nic nie wygasa przed hold_until + days_after (15.02.2027 00:00 Warszawa, czyli do 14.02.2027 włącznie).';
 
 revoke all on function public.preconnect_reservation_hold() from public, anon, authenticated;
 grant execute on function public.preconnect_reservation_hold() to service_role;

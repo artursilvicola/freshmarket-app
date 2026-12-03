@@ -2,7 +2,7 @@
 --
 -- ⚠️ TEN PLIK ZDEJMUJE WSTRZYMANIE. Po jego uruchomieniu pierwsze wejście dowolnego zalogowanego użytkownika
 --    do aplikacji wygasi WSZYSTKIE propozycje nieodczytane dłużej niż 14 dni od mailingu i zwolni ich rezerwacje.
---    Po 15.12.2026 01:00 dotyczy to od razu rezerwacji, które obiecaliśmy utrzymać do 31.01.2027.
+--    Po 15.12.2026 01:00 dotyczy to od razu rezerwacji, które obiecaliśmy utrzymać do 14.02.2027.
 --    Tego nie da się cofnąć skryptem.
 --
 -- Uruchamiać WYŁĄCZNIE po osobnej, wyraźnej decyzji Artura o skutku (np. gdyby wstrzymanie zostało odwołane).

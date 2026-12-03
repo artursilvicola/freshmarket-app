@@ -3,12 +3,11 @@
 -- Kiedy: gdyby budowa migracji 20261203120000 (dwie funkcje pomocnicze) sprawiała kłopot, np. błąd przy
 -- wejściu do aplikacji wskazujący na expire_legacy_sends_14d_at albo preconnect_reservation_hold.
 -- Co robi: zastępuje expire_legacy_sends_14d() jedną samodzielną funkcją bez zależności od funkcji pomocniczych
--- i usuwa obie funkcje pomocnicze. Wstrzymanie do 31.01.2027 włącznie (Europe/Warsaw) jest wpisane w treść,
--- więc żadna rezerwacja nie zostanie zwolniona przed 01.02.2027. Po tej dacie działa zwykłe 14 dni (jak 044),
+-- i usuwa obie funkcje pomocnicze. Ochrona do 14.02.2027 włącznie (Europe/Warsaw; wstrzymanie do 31.01 + 14 dni)
+-- jest wpisana w treść, więc żadna rezerwacja nie zostanie zwolniona przed 15.02.2027. Potem działa zwykłe 14 dni (jak 044),
 -- z zachowaną ochroną przed nadpisaniem równoległego odczytu (`and s.status = 'sent'`).
 --
--- Odpowiada wariantowi days_after = 0. Jeśli Artur wybierze dodatkowe 14 dni, przed użyciem zmień datę
--- w wierszu „v_hold_until” na 2027-02-15 00:00:00.
+-- Odpowiada migracji z days_after = 14 (granica 15.02.2027 00:00 Warszawa = 2027-02-14 23:00 UTC).
 -- Niczego w danych nie zmienia. CREATE OR REPLACE zachowuje uprawnienia i właściciela funkcji.
 -- To NIE jest powrót do stanu sprzed zmiany — ten opisuje plik 06 (tylko po osobnej decyzji Artura).
 
@@ -23,13 +22,13 @@ as $$
 declare
   v_count integer;
   v_now timestamptz := now();
-  v_hold_until timestamptz := (timestamp '2027-02-01 00:00:00' at time zone 'Europe/Warsaw');
+  v_hold_until timestamptz := (timestamp '2027-02-15 00:00:00' at time zone 'Europe/Warsaw');
 begin
   if auth.uid() is null then
     raise exception 'expire_legacy_sends_14d: must be authenticated';
   end if;
 
-  -- Wstrzymanie zwalniania rezerwacji: do 31.01.2027 włącznie nic nie wygasa.
+  -- Wstrzymanie zwalniania rezerwacji: do 14.02.2027 włącznie nic nie wygasa.
   if v_now <= v_hold_until then
     return 0;
   end if;

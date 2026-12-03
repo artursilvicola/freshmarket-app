@@ -716,7 +716,7 @@ function isMailingActive(send) {
 }
 
 // [28.09] Termin odczytu = data mailingu (pierwszy wtorek miesiąca lub realny stempel) + 14 dni.
-// [fix/preconnect-reservation-hold] …ale nie wcześniej niż koniec wstrzymania rezerwacji (31.01.2027 włącznie).
+// [fix/preconnect-reservation-hold] …ale nie wcześniej niż koniec ochrony rezerwacji (wstrzymanie do 31.01.2027 + 14 dni = 14.02.2027 włącznie).
 // Lustro bazy: expire_legacy_sends_14d_at (migracja 20261203120000). Zwraca Date (północ) = dzień graniczny:
 // propozycja wygasa z jego początkiem, ostatni pełny dzień na odczyt to sendReadLastDay.
 function sendReadDeadline(send) {
@@ -729,7 +729,7 @@ function sendReadLastDay(send) {
 function sendReadDaysLeft(send) {
   return readDaysLeft(sendMailingDate(send));
 }
-// Ostatni dzień wstrzymania zwalniania rezerwacji jako DD.MM.RRRR (dzisiaj: 31.01.2027).
+// Ostatni dzień ochrony rezerwacji jako DD.MM.RRRR (dzisiaj: 14.02.2027 = wstrzymanie do 31.01.2027 + 14 dni).
 function holdUntilLabel() {
   const d = new Date(reservationHoldBoundaryDay()); d.setDate(d.getDate() - 1);
   return fmtMailingDateDMY(d);
