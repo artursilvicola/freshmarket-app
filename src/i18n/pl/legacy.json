@@ -13,7 +13,7 @@
       "sent_hold": "Propozycja dostarczona do kupca. Czeka na odczyt. Do {{holdUntil}} włącznie nie wygasa, a kredyt pozostaje zarezerwowany.",
       "read": "Kupiec zapoznał się z propozycją.",
       "read_manual": "Kupiec potwierdził zapoznanie się z propozycją.",
-      "unread_expired": "Propozycja nie została odczytana w ciągu 14 dni. Środki zwrócono na portfel.",
+      "unread_expired": "Propozycja nie została odczytana w terminie odczytu. Środki zwrócono na portfel.",
       "rejected": "Propozycja odrzucona przez administratora."
     },
     "status_map": {
@@ -139,7 +139,7 @@
         "seen_label": "Zobaczone / rozliczone",
         "seen_meta": "kupiec otworzył, kredyt pobrany",
         "expired_label": "Wygasłe",
-        "expired_meta": "nieotwarte w 14 dni · kredyt zwrócony",
+        "expired_meta": "nieotwarte w terminie odczytu · kredyt zwrócony",
         "rate_label": "Współczynnik zobaczeń",
         "rate_meta": "zobaczone z zakończonych wysyłek",
         "placeholder_dash": "—",
@@ -195,7 +195,7 @@
           "title_many": "Masz {{count}} zwrotów kredytów do sprawdzenia{{totalSuffix}}",
           "title_other": "Masz {{count}} zwrotów kredytów do sprawdzenia{{totalSuffix}}",
           "total_suffix_format": " — {{total}} €",
-          "desc": "Kupcy nie otworzyli Twoich propozycji w terminie 14 dni. Kredyty wróciły do pakietu automatycznie.",
+          "desc": "Kupcy nie otworzyli Twoich propozycji w terminie odczytu. Kredyty wróciły do pakietu automatycznie.",
           "cta": "Zobacz zwroty"
         },
         "no_recent_sends": {

@@ -84,7 +84,9 @@ Osobna zgoda Artura i osobne porównanie sha256 pliku `08-pakiety-przedluzenie.s
 
 1. **Przed:** uruchom `07-pakiety-odczyt.sql` i porównaj z odczytem z 03.12.2026 (plik w dowodach). Dopuszczalna
    różnica: większe `qty_used` (kupiec w międzyczasie odczytał propozycję) i mniej rezerwacji. Inna liczba pakietów,
-   inne `qty_total`/`source` albo inne daty ważności tych 8 pakietów = **STOP** (skrypt i tak sam odmówi).
+   inna firma, inne `qty_total`/`source`, inne daty ważności tych 8 pakietów albo **mniejsze `qty_used`** (np. zwrot —
+   wtedy wolnych kredytów byłoby więcej niż uzgodnione 20) = **STOP**, nowy odczyt i nowe uzgodnienie z Arturem.
+   Skrypt sprawdza to samo po zablokowaniu wierszy i sam odmawia; niczego nie „poprawia”.
 2. **Zapis:** uruchom `08-pakiety-przedluzenie.sql` (sam otwiera i zatwierdza transakcję). Zmienia wyłącznie
    `expires_at` z `2026-12-31` na `2027-02-14` w 8 pakietach:
 
@@ -103,7 +105,8 @@ Osobna zgoda Artura i osobne porównanie sha256 pliku `08-pakiety-przedluzenie.s
 3. **Po:** wynik skryptu ma `pakietow_z_data_2027_02_14 = 8`, `pakietow_razem = 8`, a `suma_qty_total` (28)
    i `suma_qty_used` takie same jak w odczycie „przed”. Uruchom ponownie `07-pakiety-odczyt.sql`: te 8 pakietów ma
    `wazny_14_02 = true`, pozostałe pakiety tych firm (2) — datę `2026-12-31` jak przed.
-4. **Ponawialność:** drugi przebieg niczego nie zmienia. Każda niezgodność kończy się wyjątkiem i wycofaniem całości.
+4. **Ponawialność:** drugi przebieg niczego nie zmienia — także po tym, jak kupiec odczytał propozycję i kredyt
+   został pobrany. Każda niezgodność kończy się wyjątkiem i wycofaniem całości.
 
 Czego krok nie obejmuje (świadomie): dwóch pozostałych pakietów tych firm — jednego wolnego kredytu-rekompensaty
 (wygasa 31.12.2026 jak dotąd) i pakietu wykorzystanego w całości — oraz pakietów jakichkolwiek innych firm.
@@ -164,7 +167,8 @@ usunąć przy okazji późniejszej zmiany. Przedłużone pakiety wygasają same 
   ani portfela, dawno wygasłe i zwrócone bez zmian, stara karta (zalogowany woła RPC), uprawnienia,
   rollback awaryjny (plik 05), powrót do 044 (plik 06), pakiet do 31.12.
 - `node scripts/reservation-packages-sql-test.mjs` — krok „pakiety” (pliki 08 i 09) na odwzorowaniu stanu produkcji:
-  dokładnie 8 wierszy i tylko `expires_at`, ponawialność, częściowe wykonanie, odmowa przy każdej niezgodności,
+  dokładnie 8 wierszy i tylko `expires_at`, ponawialność, częściowe wykonanie, odmowa przy każdej niezgodności
+  (inna data, brak pakietu, inne `qty_total`/`source`, mniejsze `qty_used`, pakiet przepięty na inną firmę),
   19 odczytów w styczniu = 19 pobrań, granica 14.02 / 15.02, brak odczytu niczego nie pobiera,
   kolejność pobrań u firmy z dwoma pakietami, powrót dat.
 - `node scripts/reservation-hold-race-test.mjs --apply-and-rollback` — dwa połączenia: odczyt kupca kontra

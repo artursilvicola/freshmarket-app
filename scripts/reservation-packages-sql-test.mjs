@@ -36,7 +36,11 @@ const RETURN = inTx(returnRaw);
 const MIGRATION = inTx(rawFile(path.join(root, "supabase", "migrations", "20261203120000_preconnect_reservation_hold.sql")));
 
 // Stan pakietów z odczytu produkcji 03.12.2026 (bez nazw firm): [id, firma testowa, plan, source, qty_total, qty_used, kupiony, powód]
-const F = (n) => `c0000000-0000-4000-8000-00000000f30${n}`;
+// Skrypty sprawdzają też firmę pakietu, więc firmy testowe dostają identyfikatory firm z produkcji (same UUID, bez nazw).
+const COMPANY_IDS = ["14397cb3-3a48-4ea7-9a2f-94aab8640faa", "b156f773-09e3-40c2-8b2c-b1eb3f6f3e27", "d0d4c4ee-7467-4444-abee-bd5f095ddc8b",
+  "fcb1d3ad-9415-4feb-b51f-2862e171116a", "6a621568-872f-4ec5-bb98-5bd76a714632", "765ea57d-a368-4909-b5fb-9f12bc5d1a5a"];
+const F = (n) => COMPANY_IDS[n - 1];
+const FOREIGN = "c0000000-0000-4000-8000-00000000f399"; // firma spoza szóstki
 const TARGET = [
   ["44cd686a-9f34-46cc-b8de-7a294590694a", 1, "std_5", "legacy", 5, 2, "2026-07-16", null],
   ["63feda61-731d-4666-9261-38b73ff3723d", 2, "std_5", "legacy", 5, 3, "2026-09-07", null],
@@ -91,7 +95,8 @@ const sendIds = {};
 
 console.log(`Test SQL kroku „pakiety” — projekt testowy ${ref} (transakcja wycofywana)`);
 const clash = Number((await one(`select count(*)::int n from packages where id = any($1::uuid[])`, [[...TARGET_IDS, ...OTHER.map((r) => r[0])]])).n);
-if (clash) { console.error("ODMOWA: w bazie testowej istnieją już pakiety o tych identyfikatorach."); await db.end(); process.exit(3); }
+const clashCo = Number((await one(`select count(*)::int n from companies where id = any($1::uuid[])`, [[...COMPANY_IDS, FOREIGN]])).n);
+if (clash || clashCo) { console.error("ODMOWA: w bazie testowej istnieją już pakiety albo firmy o tych identyfikatorach."); await db.end(); process.exit(3); }
 
 await db.query("begin");
 try {
@@ -100,6 +105,7 @@ try {
     await db.query(`insert into companies (id, name, legacy_supplier_id, account_status, preconnect_enabled) values ($1,$2,$3,'active',true)`,
       [F(n), `ZZZ PKG TEST dostawca ${n}`, `sup-pkg-${n}`]);
   }
+  await db.query(`insert into companies (id, name, legacy_supplier_id, account_status, preconnect_enabled) values ($1,'ZZZ PKG TEST obca firma','sup-pkg-obca','active',true)`, [FOREIGN]);
   for (const [id, n, plan, source, total, usedQty, bought, reason] of [...TARGET, ...OTHER]) {
     await db.query(
       `insert into packages (id, company_id, plan, qty_total, qty_used, source, purchased_at, expires_at,
@@ -136,11 +142,12 @@ try {
       const inserts = code.match(/\binsert\s+into\s+([\w.]+)/gi) || [];
       assert.deepEqual(inserts.map((s) => s.toLowerCase()), ["insert into _fm_pakiety_cel"], name + ": INSERT tylko do tabeli tymczasowej");
       assert.doesNotMatch(code, /qty_used\s*=|qty_total\s*=(?!\s)/i, name + ": nie ustawia ilości");
-      assert.equal(new Set(code.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g)).size, 8, name + ": 8 identyfikatorów");
+      // lista docelowa: 8 wierszy (pakiet, firma, źródło, qty_total, qty_used z odczytu) — zgodna z odczytem produkcji
+      const rows = [...code.matchAll(/\('([0-9a-f-]{36})', '([0-9a-f-]{36})', '(\w+)',\s+(\d+), (\d+)\)/g)].map((m) => [m[1], m[2], m[3], Number(m[4]), Number(m[5])]);
+      assert.deepEqual(rows, TARGET.map((r) => [r[0], F(r[1]), r[3], r[4], r[5]]), name + ": lista docelowa = odczyt produkcji");
+      const all = [...new Set(code.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g))].sort();
+      assert.deepEqual(all, [...TARGET_IDS, ...COMPANY_IDS].sort(), name + ": żadnych innych identyfikatorów");
     }
-    const ids = (s) => [...new Set(s.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g))].sort();
-    assert.deepEqual(ids(extendRaw), [...TARGET_IDS].sort(), "08: lista identyfikatorów");
-    assert.deepEqual(ids(returnRaw), [...TARGET_IDS].sort(), "09: ta sama lista");
   });
 
   await test("stan wyjściowy (jak dziś na produkcji): odczyt 10.01.2027 NIE pobiera kredytu — pakiet do 31.12.2026", async () => {
@@ -270,6 +277,49 @@ try {
     assert.equal(await snapAllPkg(), all);
   });
 
+  await test("08 [review Codexa P2]: qty_used MNIEJSZE niż w odczycie (np. zwrot) → STOP „zakres się zmienił”, zero zmian, qty_used nietknięte", async () => {
+    await db.query(`update packages set qty_used = 1 where id = $1`, [TARGET_IDS[0]]); // było 2 w odczycie → 21 wolnych zamiast 20
+    const all = await snapAllPkg();
+    await expectFail(EXTEND, /qty_used mniejsze niż w odczycie/);
+    assert.equal(await snapAllPkg(), all);
+    assert.equal((await pkg(TARGET_IDS[0])).qty_used, 1); assert.deepEqual(await dates(), ["2026-12-31"]);
+  });
+
+  await test("08 [review Codexa P2]: pakiet przepięty na inną firmę → STOP, zero zmian (także dla firmy spoza szóstki)", async () => {
+    await db.query("savepoint own");
+    await db.query(`update packages set company_id = $2 where id = $1`, [TARGET_IDS[5], FOREIGN]);
+    let all = await snapAllPkg();
+    await expectFail(EXTEND, /innym stanie/);
+    assert.equal(await snapAllPkg(), all);
+    await db.query("rollback to savepoint own");
+    await db.query(`update packages set company_id = $2 where id = $1`, [TARGET_IDS[6], F(1)]); // inna firma z szóstki
+    all = await snapAllPkg();
+    await expectFail(EXTEND, /innym stanie/);
+    assert.equal(await snapAllPkg(), all);
+  });
+
+  await test("08 [review Codexa P2]: po poprawnym odczycie kupca (qty_used większe) ponowienie nadal przechodzi i niczego nie zmienia", async () => {
+    await db.query(EXTEND);
+    assert.equal((await seen(sendIds[4][0], 4, JAN)).billing.charged, true);
+    const all = await snapAllPkg();
+    await db.query(EXTEND);
+    assert.equal(await snapAllPkg(), all);
+  });
+
+  await test("09 [review Codexa P2]: pakiet przepięty na inną firmę → STOP, zero zmian; większe qty_used nie blokuje powrotu", async () => {
+    await db.query(EXTEND);
+    assert.equal((await seen(sendIds[5][0], 5, JAN)).billing.charged, true);
+    await db.query("savepoint own9");
+    await db.query(`update packages set company_id = $2 where id = $1`, [TARGET_IDS[2], FOREIGN]);
+    const all = await snapAllPkg();
+    await expectFail(RETURN, /pakiety-powrot: pakiety w innym stanie/);
+    assert.equal(await snapAllPkg(), all);
+    await db.query("rollback to savepoint own9");
+    await db.query(RETURN);
+    assert.deepEqual(await dates(), ["2026-12-31"]);
+    assert.equal((await pkg(TARGET[5][0])).qty_used, 1, "pobranie zostaje");
+  });
+
   await test("08: pobranie kredytu między odczytem a wykonaniem (qty_used większe) nie blokuje i nie jest zmieniane", async () => {
     assert.equal((await seen(sendIds[5][0], 5, DEC)).billing.charged, true);
     assert.equal((await pkg(TARGET[5][0])).qty_used, 1);
@@ -298,7 +348,7 @@ try {
     await db.query(RETURN);
     assert.equal(await snapAllPkg(), all);
     await db.query(`update packages set expires_at = date '2027-06-30' where id = $1`, [TARGET_IDS[2]]);
-    await expectFail(RETURN, /datę inną niż/);
+    await expectFail(RETURN, /pakiety-powrot: pakiety w innym stanie/);
   });
 } catch (e) {
   console.error("BŁĄD TESTU:", e?.message || e); wyniki.push([false, "przebieg"]);

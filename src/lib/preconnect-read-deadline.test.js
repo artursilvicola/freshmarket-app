@@ -27,7 +27,13 @@ describe("stałe wstrzymania — zgodność z migracją 20261203120000", () => {
     const m = /(\d+) as days_after/.exec(body);
     expect(m).not.toBeNull();
     expect(Number(m[1])).toBe(RESERVATION_HOLD_DAYS_AFTER);
-    expect([0, 14]).toContain(RESERVATION_HOLD_DAYS_AFTER);
+  });
+  it("zatwierdzona konfiguracja (decyzja Artura 03.12.2026): dokładnie 14 dodatkowych dni, ochrona do 14.02.2027 włącznie", () => {
+    expect(RESERVATION_HOLD_DAYS_AFTER).toBe(14);
+    expect(Number(/(\d+) as days_after/.exec(body)?.[1])).toBe(14);
+    expect(ymd(reservationHoldBoundaryDay())).toBe("2027-02-15");
+    expect(ymd(readLastDay(day(2026, 12, 1)))).toBe("2027-02-14");
+    expect(new Date(reservationHoldEndsAt()).toISOString()).toBe("2027-02-14T23:00:00.000Z");
   });
   it("RESERVATION_HOLD_END_UTC to północ w Warszawie tego samego dnia", () => {
     const parts = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Warsaw", dateStyle: "short", timeStyle: "medium" }).format(new Date(RESERVATION_HOLD_END_UTC));
@@ -140,6 +146,16 @@ describe("teksty PL/EN: każdy klucz użyty z holdTextKey ma wariant „_hold”
       if (key === "admin.pipeline_split.date_legend") continue;
       for (const txt of all) for (const re of bad) expect(re.test(txt), `${key}: „${txt}”`).toBe(false);
     }
+  });
+  it("opisy JUŻ wygasłych propozycji i zwrotów nie podają „14 dni” (po ochronie termin bywa dłuższy) — PL i EN", () => {
+    const done = ["common.status_tips.unread_expired", "supplier.dashboard.kpi_row.expired_meta", "supplier.dashboard.next_step_variants.refunds.desc"];
+    for (const key of done) for (const src of [pl, en]) {
+      const txt = get(src, key);
+      expect(typeof txt, key).toBe("string");
+      expect(/14/.test(txt), `${key}: „${txt}”`).toBe(false);
+      expect(/terminie odczytu|read deadline/.test(txt), `${key}: „${txt}”`).toBe(true);
+    }
+    expect(jsx).not.toMatch(/unread_expired: "[^"]*14 dni/);
   });
   it("teksty zwykłe (po wstrzymaniu) zostały bez zmian — nadal mówią o 14 dniach", () => {
     expect(get(pl, "common.status_tips.sent")).toContain("14 dni");

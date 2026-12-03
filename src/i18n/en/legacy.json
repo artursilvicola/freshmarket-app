@@ -13,7 +13,7 @@
       "sent_hold": "Submission delivered to the buyer. Awaiting read. Until {{holdUntil}} inclusive it does not expire and the credit stays reserved.",
       "read": "The buyer has reviewed the submission.",
       "read_manual": "The buyer confirmed reviewing the submission.",
-      "unread_expired": "The submission was not read within 14 days. The credit was refunded to your wallet.",
+      "unread_expired": "The submission was not read before the read deadline. The credit was refunded to your wallet.",
       "rejected": "The submission was rejected by the admin."
     },
     "status_map": {
@@ -139,7 +139,7 @@
         "seen_label": "Seen / settled",
         "seen_meta": "buyer opened, credit charged",
         "expired_label": "Expired",
-        "expired_meta": "unopened in 14 days · credit refunded",
+        "expired_meta": "unopened by the read deadline · credit refunded",
         "rate_label": "Seen rate",
         "rate_meta": "seen out of completed submissions",
         "placeholder_dash": "—",
@@ -195,7 +195,7 @@
           "title_many": "You have {{count}} credit refunds to review{{totalSuffix}}",
           "title_other": "You have {{count}} credit refunds to review{{totalSuffix}}",
           "total_suffix_format": " — {{total}} €",
-          "desc": "Buyers didn't open your submissions within the 14-day window. Credits returned to your package automatically.",
+          "desc": "Buyers didn't open your submissions before the read deadline. Credits returned to your package automatically.",
           "cta": "See refunds"
         },
         "no_recent_sends": {

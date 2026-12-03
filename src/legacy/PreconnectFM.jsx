@@ -178,7 +178,7 @@ const STATUS_TIPS = {
   sent: "Propozycja dostarczona do kupca. Oczekujemy potwierdzenia odczytu (14 dni).",
   read: "Kupiec zapoznał się z propozycją.",
   read_manual: "Kupiec potwierdził zapoznanie się z propozycją.",
-  unread_expired: "Propozycja nie została odczytana w ciągu 14 dni. Środki zwrócono na portfel.",
+  unread_expired: "Propozycja nie została odczytana w terminie odczytu. Środki zwrócono na portfel.",
   rejected: "Propozycja odrzucona przez administratora."
 };
 
