@@ -14,7 +14,7 @@
  *   D. offer_to_moderation      — supplier wysłał ofertę → admin moderuje
  *   E. offer_approved           — admin zaakceptował ofertę
  *   F. offer_sent_to_retailer   — retired; no supplier mail after retailer mailing
- *   G. offer_expired            — oferta wygasła (14 dni bez odczytu)
+ *   G. offer_expired            — oferta wygasła (brak odczytu w terminie; termin bywa dłuższy niż 14 dni)
  */
 
 // [B2B Round prod-rollout / i18n MVP — Krok 6]
@@ -439,7 +439,7 @@ function tplOfferExpiredPL({ companyName, offerTitle, retailerName, refunded, ap
   const body = `
 <tr><td style="padding:24px 32px 8px;">
   ${pBlock("Dzień dobry,")}
-  ${pBlock(`Twoja oferta <strong>${esc(offerTitle)}</strong>${retailerName ? ` wysłana do sieci <strong>${esc(retailerName)}</strong>` : ""} wygasła — kupiec nie odczytał wiadomości w terminie 14 dni.`)}
+  ${pBlock(`Twoja oferta <strong>${esc(offerTitle)}</strong>${retailerName ? ` wysłana do sieci <strong>${esc(retailerName)}</strong>` : ""} wygasła — kupiec nie odczytał wiadomości w terminie odczytu.`)}
   ${refundLine}
   ${pBlock("Możesz przygotować zaktualizowaną ofertę i zlecić ponowną wysyłkę z poziomu panelu.")}
   ${ctaButton("Otwórz panel dostawcy", `${appUrl}/dostawca`)}
@@ -455,7 +455,7 @@ function tplOfferExpiredEN({ companyName, offerTitle, retailerName, refunded, ap
   const body = `
 <tr><td style="padding:24px 32px 8px;">
   ${pBlock("Hello,")}
-  ${pBlock(`your submission <strong>${esc(offerTitle)}</strong>${retailerName ? ` sent to <strong>${esc(retailerName)}</strong>` : ""} has expired — the buyer didn't open the message within 14 days.`)}
+  ${pBlock(`your submission <strong>${esc(offerTitle)}</strong>${retailerName ? ` sent to <strong>${esc(retailerName)}</strong>` : ""} has expired — the buyer didn't open the message before the read deadline.`)}
   ${refundLine}
   ${pBlock("You can prepare an updated submission and trigger a new send from the panel.")}
   ${ctaButton("Open supplier panel", `${appUrl}/dostawca`)}

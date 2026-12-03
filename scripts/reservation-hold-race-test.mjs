@@ -6,7 +6,7 @@
 //   node scripts/reservation-hold-race-test.mjs --apply-and-rollback
 //
 // Dwa połączenia nie widzą niezatwierdzonych funkcji, więc migracja musi być w bazie testowej NAPRAWDĘ:
-//   --apply-and-rollback  wgrywa migrację, wykonuje testy i na końcu przywraca stan sprzed (plik 05-rollback.sql);
+//   --apply-and-rollback  wgrywa migrację, wykonuje testy i na końcu przywraca stan sprzed (plik 06-powrot-do-044);
 //   bez flagi             wymaga migracji już wgranej (inaczej kod 3).
 // Wygaszanie wołane jest z datą po końcu wstrzymania i ZAWSZE w transakcji wycofywanej, więc nie zmienia cudzych
 // danych w bazie testowej. Własne dane „ZZZ HOLD RACE” są usuwane na końcu.
@@ -151,7 +151,7 @@ try {
   try { await cleanup(); } catch (e) { console.error("sprzątanie:", e?.message || e); }
   if (applied) {
     try {
-      await main.query(readSql("docs/production/rezerwacje-do-2027-01-31/05-rollback.sql"));
+      await main.query(readSql("docs/production/rezerwacje-do-2027-01-31/06-powrot-do-044-TYLKO-PO-DECYZJI.sql"));
       const left = Number((await main.query(`select count(*)::int n from pg_proc where proname in ('expire_legacy_sends_14d_at','preconnect_reservation_hold')`)).rows[0].n);
       const md5 = (await main.query(`select md5(replace(prosrc, E'\r', '')) m from pg_proc where oid = 'public.expire_legacy_sends_14d()'::regprocedure`)).rows[0].m;
       console.log(`migracja wycofana z bazy testowej: nowe funkcje ${left}, md5 expire_legacy_sends_14d = ${md5}`);

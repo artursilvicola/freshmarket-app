@@ -34,8 +34,9 @@
 -- odczyt kupca zatwierdzony w trakcie wygaszania nie zostanie nadpisany statusem wygaśnięcia.
 --
 -- Zależności: safe_to_timestamptz (014), first_tuesday_on_or_after (044).
--- Idempotentna. Aplikować ręcznie (Supabase → SQL Editor). Rollback: plik
--- docs/production/rezerwacje-do-2027-01-31/05-rollback.sql (przywraca treść funkcji z 044).
+-- Idempotentna. Aplikować ręcznie (Supabase → SQL Editor). Pliki w docs/production/rezerwacje-do-2027-01-31/:
+--   • 05-awaryjne-uproszczenie.sql — wycofuje budowę tej migracji, ale ZACHOWUJE wstrzymanie (rollback awaryjny),
+--   • 06-powrot-do-044-TYLKO-PO-DECYZJI.sql — zdejmuje wstrzymanie; wyłącznie po osobnej decyzji Artura.
 -- ===================================================================
 
 begin;

@@ -1,13 +1,17 @@
--- [fix/preconnect-reservation-hold] ROLLBACK migracji 20261203120000 — przywraca stan sprzed zmiany.
--- Uruchamiać TYLKO, gdy trzeba wycofać wstrzymanie (Supabase → SQL Editor, produkcja). Niczego w danych nie zmienia.
+-- [fix/preconnect-reservation-hold] POWRÓT DO ZWYKŁYCH 14 DNI (treść funkcji z migracji 044) — TO NIE JEST ROLLBACK AWARYJNY.
 --
--- ⚠️ SKUTEK: wraca zwykła zasada 14 dni. Pierwsze wejście dowolnego zalogowanego użytkownika do aplikacji
---    wygasi wszystkie propozycje nieodczytane dłużej niż 14 dni od mailingu — tego NIE DA SIĘ cofnąć skryptem.
---    Najpierw wycofaj front (Netlify → Deploys → poprzedni deploy → Publish), potem dopiero ten plik.
+-- ⚠️ TEN PLIK ZDEJMUJE WSTRZYMANIE. Po jego uruchomieniu pierwsze wejście dowolnego zalogowanego użytkownika
+--    do aplikacji wygasi WSZYSTKIE propozycje nieodczytane dłużej niż 14 dni od mailingu i zwolni ich rezerwacje.
+--    Po 15.12.2026 01:00 dotyczy to od razu rezerwacji, które obiecaliśmy utrzymać do 31.01.2027.
+--    Tego nie da się cofnąć skryptem.
+--
+-- Uruchamiać WYŁĄCZNIE po osobnej, wyraźnej decyzji Artura o skutku (np. gdyby wstrzymanie zostało odwołane).
+-- Gdy trzeba awaryjnie wycofać samą budowę migracji, a wstrzymanie ma ZOSTAĆ — użyj 05-awaryjne-uproszczenie.sql.
+-- Gdy kłopot dotyczy ekranu — wycofaj tylko front (Netlify → Deploys → poprzedni deploy → Publish); baza zostaje.
 --
 -- Treść funkcji poniżej jest wycięta bajt w bajt z supabase/migrations/044_expire_on_mailing_date.sql
 -- (md5 treści: b878498f2a95f0d04312b6ae2550bf01 — ten sam skrót, który produkcja miała 03.12.2026 przed zmianą).
--- CREATE OR REPLACE zachowuje uprawnienia i właściciela funkcji.
+-- CREATE OR REPLACE zachowuje uprawnienia i właściciela funkcji. Niczego w danych nie zmienia samo z siebie.
 
 begin;
 

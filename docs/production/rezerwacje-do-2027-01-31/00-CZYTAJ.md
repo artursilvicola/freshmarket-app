@@ -88,10 +88,18 @@ Nie wołaj `expire_legacy_sends_14d()` ręcznie „na próbę”. Dowodem jest k
 
 ## Rollback
 
-- **Front:** Netlify → Deploys → poprzedni deploy → Publish (nie `push --force`).
-- **Baza:** `05-rollback.sql` — przywraca treść funkcji z migracji 044 i usuwa obie nowe funkcje.
-  ⚠️ Po nim wraca zwykłe 14 dni: pierwsze wejście do aplikacji wygasi wszystko, co przekroczyło termin.
-  Uruchamiać tylko świadomie, po decyzji Artura. Sam front można wycofać bez ruszania bazy.
+Trzy różne rzeczy — nie mylić:
+
+1. **Front (zalecany, bezpieczny):** Netlify → Deploys → poprzedni deploy → Publish (nie `push --force`).
+   Baza zostaje, więc wstrzymanie działa dalej; wracają tylko stare teksty i terminy na ekranie.
+2. **Awaryjny rollback bazy z zachowaniem wstrzymania:** `05-awaryjne-uproszczenie.sql`. Gdyby budowa migracji
+   (dwie funkcje pomocnicze) sprawiała kłopot. Zastępuje ją jedną samodzielną funkcją z datą wpisaną w treść
+   i usuwa funkcje pomocnicze. **Żadna rezerwacja nie zostaje zwolniona przed 01.02.2027.**
+   Sprawdzony w teście SQL (uprawnienia bez zmian, propozycja sprzed 20 dni zostaje „sent”).
+3. **Powrót do zwykłych 14 dni:** `06-powrot-do-044-TYLKO-PO-DECYZJI.sql`. To **nie jest** rollback awaryjny.
+   Zdejmuje wstrzymanie: pierwsze wejście do aplikacji wygasi wszystko, co przekroczyło 14 dni — po 15.12.2026
+   od razu rezerwacje, które obiecaliśmy utrzymać. Nieodwracalne. Tylko po osobnej, wyraźnej decyzji Artura
+   o tym skutku; nie uruchamiać „z automatu” przy żadnym kłopocie.
 
 ## Zmiana po decyzji P1 (dodatkowe 14 dni po 1 lutego)
 
@@ -112,19 +120,26 @@ usunąć przy okazji późniejszej zmiany.
 - `node scripts/reservation-hold-sql-test.mjs` — prawdziwy Postgres (baza testowa), jedna transakcja z ROLLBACK:
   dni 15 i 30, granice 31.01 23:59:59 / 01.02 00:00:00 / 00:00:01 czasu warszawskiego, oba warianty P1,
   odczyt po >14 dniach = jeden kredyt, podwójny odczyt, brak odczytu nie rusza pakietów ani portfela,
-  dawno wygasłe i zwrócone bez zmian, stara karta (zalogowany woła RPC), uprawnienia, rollback, pakiet do 31.12.
+  dawno wygasłe i zwrócone bez zmian, stara karta (zalogowany woła RPC), uprawnienia, rollback awaryjny (plik 05),
+  powrót do 044 (plik 06), pakiet do 31.12.
 - `node scripts/reservation-hold-race-test.mjs --apply-and-rollback` — dwa połączenia: odczyt kupca kontra
-  wygaszanie; kontrola pokazuje, że zapytanie z 044 w tej sytuacji nadpisywało odczyt.
+  wygaszanie; kontrola pokazuje, że zapytanie z 044 w tej sytuacji nadpisywało odczyt. Na końcu przywraca bazę testową
+  do stanu 044 plikiem 06 (baza testowa nie ma prawdziwych rezerwacji).
 - `npx vitest run src/lib/preconnect-read-deadline.test.js src/legacy/SupplierSendsScope.test.jsx`.
 
 ## Poza zakresem tej zmiany (do decyzji Artura)
 
-1. **Pakiety (P2).** Wszystkie 6 firm z rezerwacjami ma wolne kredyty tylko w pakietach ważnych do 31.12.2026.
-   Rozliczenie bierze pakiet ważny w dniu odczytu, więc od 01.01.2027 odczyt kupca **nie pobierze kredytu**
-   (`no_package_available`) — propozycja będzie odczytana, ale bez rozliczenia. Ta zmiana nie przedłuża pakietów.
+1. **Pakiety (P2).** Ta zmiana gwarantuje tylko, że **rezerwacja nie zostanie zwolniona** do 31.01.2027.
+   **Nie gwarantuje rozliczenia** odczytu: kredyt jest pobierany z pakietu ważnego w dniu odczytu.
+   Sprawdzone 03.12.2026 dla 6 firm z rezerwacjami — wszystkie mają wolne kredyty tylko w pakietach ważnych
+   do 31.12.2026, więc od 01.01.2027 odczyt kupca **nie pobierze kredytu** (`no_package_available`):
+   propozycja będzie odczytana, ale bez rozliczenia. To samo dotyczy każdej innej firmy (także nowych
+   rezerwacji złożonych po 03.12), której pakiet wygaśnie przed dniem odczytu — ich pakietów nie sprawdzano.
+   Ta zmiana nie przedłuża żadnego pakietu; decyzja należy do Artura.
 2. **Regulamin § 6 pkt 3** („Zasada 14 dni… kredyt automatycznie wraca”) nie opisuje wstrzymania. Nie zmieniany.
 3. **Dawne wygaśnięcia** (153 propozycje `unread_expired`) — nietknięte, nic nie jest przywracane.
 4. **Uprawnienie `anon`** do `expire_legacy_sends_14d` / `refund_unread_expired_legacy_sends` na produkcji
    (funkcje i tak odmawiają bez logowania) — bez zmian; ewentualne zdjęcie to osobna decyzja.
-5. Mail „oferta wygasła” (szablon G, „14 dni”) nie jest dziś wysyłany przez aplikację — bez zmian.
+5. Mail „oferta wygasła” (szablon G) nie jest dziś wysyłany przez aplikację. Na przyszłość zdanie „w terminie 14 dni”
+   zmienione na „w terminie odczytu” (PL/EN). Wiadomości już wysłane — bez zmian.
 6. Nieużywany komponent `TrackingBar` i pole `daysLeft` zapisywane w rekordach — bez zmian; ekran ich nie czyta.

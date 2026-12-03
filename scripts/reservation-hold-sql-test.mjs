@@ -32,7 +32,9 @@ const migrationRaw = readFileSync(path.join(root, "supabase", "migrations", MIGR
 const begins = (migrationRaw.match(/^begin;\s*$/gm) || []).length;
 const commits = (migrationRaw.match(/^commit;\s*$/gm) || []).length;
 const migration = migrationRaw.replace(/^begin;\s*$/m, "").replace(/^commit;\s*$/m, "");
-const rollbackSql = readFileSync(path.join(root, "docs", "production", "rezerwacje-do-2027-01-31", "05-rollback.sql"), "utf8")
+const rollbackSql = readFileSync(path.join(root, "docs", "production", "rezerwacje-do-2027-01-31", "06-powrot-do-044-TYLKO-PO-DECYZJI.sql"), "utf8")
+  .replace(/\r\n/g, "\n").replace(/^begin;\s*$/m, "").replace(/^commit;\s*$/m, "");
+const emergencySql = readFileSync(path.join(root, "docs", "production", "rezerwacje-do-2027-01-31", "05-awaryjne-uproszczenie.sql"), "utf8")
   .replace(/\r\n/g, "\n").replace(/^begin;\s*$/m, "").replace(/^commit;\s*$/m, "");
 const frontSrc = readFileSync(path.join(root, "src", "lib", "preconnect-read-deadline.js"), "utf8");
 
@@ -287,6 +289,22 @@ try {
     const n = await asRole("authenticated", UID, async () => Number((await one(`select public.expire_legacy_sends_14d() n`)).n));
     assert.ok(n >= 1);
     assert.equal((await send(882008)).status, "unread_expired");
+  });
+
+  await test("ROLLBACK AWARYJNY (plik 05): funkcje pomocnicze znikają, a wstrzymanie ZOSTAJE — propozycja sprzed 20 dni nadal „sent”", async () => {
+    await db.query(emergencySql);
+    assert.equal(Number((await one(`select count(*)::int n from pg_proc where proname in ('expire_legacy_sends_14d_at','preconnect_reservation_hold')`)).n), 0);
+    const meta = await fnMeta("public.expire_legacy_sends_14d()");
+    assert.equal(meta.acl, expireBefore.acl, "uprawnienia bez zmian"); assert.equal(meta.own, expireBefore.own);
+    assert.equal(meta.secdef, true); assert.equal(meta.cfg, expireBefore.cfg);
+    assert.notEqual(meta.md5, expireBefore.md5, "to nie jest treść z 044");
+    const src = (await one(`select prosrc from pg_proc where oid = 'public.expire_legacy_sends_14d()'::regprocedure`)).prosrc;
+    assert.match(src, /timestamp '2027-02-01 00:00:00' at time zone 'Europe\/Warsaw'/);
+    assert.match(src, /and s\.status = 'sent';/);
+    const n = await asRole("authenticated", UID, async () => Number((await one(`select public.expire_legacy_sends_14d() n`)).n));
+    assert.equal(n, 0);
+    assert.equal(await snapshot(), snapBefore, "żaden wiersz nie zmieniony");
+    await assert.rejects(asRole("anon", null, () => db.query(`select public.expire_legacy_sends_14d()`)), /must be authenticated|permission denied/);
   });
 
   await test("bez logowania expire_legacy_sends_14d() nadal odmawia", async () => {
