@@ -10,6 +10,7 @@
       "queued": "Submission queued for delivery in the next mailing window.",
       "approved": "Submission approved — it will be delivered on the scheduled date.",
       "sent": "Submission delivered to the buyer. Awaiting read confirmation (14 days).",
+      "sent_hold": "Submission delivered to the buyer. Awaiting read. Until {{holdUntil}} inclusive it does not expire and the credit stays reserved.",
       "read": "The buyer has reviewed the submission.",
       "read_manual": "The buyer confirmed reviewing the submission.",
       "unread_expired": "The submission was not read within 14 days. The credit was refunded to your wallet.",
@@ -154,7 +155,9 @@
         "preconnect_li_2_strong": "Submissions",
         "preconnect_li_2_rest": " go out on the first Tuesday of each month. Each submission to a retailer = 1 credit from the package.",
         "preconnect_li_3_strong": "The 14-day rule:",
+        "preconnect_li_3_strong_hold": "Read deadline extended to {{holdUntil}}:",
         "preconnect_li_3_rest": " if the buyer doesn't open the submission within 14 days, the credit returns to your package automatically.",
+        "preconnect_li_3_rest_hold": " until that day inclusive an unread submission does not expire and the credit stays reserved. The credit is charged only when the buyer opens the submission. After that day the 14-day rule applies again.",
         "fm_section_title": "FM 2026 Meetings module (trade show)",
         "fm_li_1_strong": "Preferences",
         "fm_li_1_rest": " (1–16 September): you choose 5 priority retailers per Business package (min. 5) + any number of backup ones.",
@@ -225,8 +228,11 @@
           "body_no_title": "<strong>Submitted</strong> a product proposal",
           "sub": "awaiting open (max 14 days)",
           "sub_deadline_format": "awaiting open until {{deadline}} — 14 days from the e-mail to the buyer ({{mailing}})",
+          "sub_deadline_format_hold": "awaiting open until {{lastDay}} inclusive · e-mail to the buyer sent on {{mailing}}",
           "sub_planned_format": "planned e-mail to the buyer on {{mailing}} (first Tuesday of the month) · awaiting open until {{deadline}} — 14 days from the e-mail",
-          "sub_awaiting_confirmation_format": "mailing planned for {{mailing}} — awaiting confirmation that the e-mail was sent · expected read deadline {{deadline}} (14 days from mailing)"
+          "sub_planned_format_hold": "planned e-mail to the buyer on {{mailing}} (first Tuesday of the month) · awaiting open until {{lastDay}} inclusive",
+          "sub_awaiting_confirmation_format": "mailing planned for {{mailing}} — awaiting confirmation that the e-mail was sent · expected read deadline {{deadline}} (14 days from mailing)",
+          "sub_awaiting_confirmation_format_hold": "mailing planned for {{mailing}} — awaiting confirmation that the e-mail was sent · expected read deadline: until {{lastDay}} inclusive"
         },
         "expired": {
           "body_with_title": "<strong>Product proposal expired</strong> <em>“{{title}}”</em>",
@@ -810,6 +816,7 @@
         "card_title": "Submit proposal to a retailer",
         "cancel": "Cancel",
         "guarantee_alert": "14-day guarantee — if the buyer doesn't open the proposal, the credit automatically returns to your wallet.",
+        "guarantee_alert_hold": "The credit is charged only when the buyer opens the proposal. Until {{holdUntil}} inclusive an unread proposal does not expire and the credit stays reserved; after that day the 14-day rule applies again.",
         "offer_label": "Proposal",
         "select_empty": "— select —",
         "no_offers_warning_pre": "No active proposals. ",
@@ -845,6 +852,7 @@
         "cost_value_format": "1 submission ({{perSend}} EUR)",
         "remaining_value_format": "{{remaining}}/{{max}} submissions",
         "rule_html": "<strong>⭐ The 14-day rule:</strong> if the buyer doesn't open the proposal within 14 days, the credit automatically returns to your wallet.",
+        "rule_html_hold": "<strong>⭐ Read deadline extended to {{holdUntil}}:</strong> until that day inclusive an unread proposal does not expire and the credit stays reserved. After that day the 14-day rule applies again.",
         "cancel": "Cancel",
         "confirm": "Submit proposal"
       },
@@ -1033,7 +1041,8 @@
         "refund_pending": "refund in progress",
         "awaiting": "pending",
         "empty": "No submissions.",
-        "scheduled_mailing_format": "Scheduled for mailing — {{date}} · read deadline {{deadline}} (14 days from mailing)"
+        "scheduled_mailing_format": "Scheduled for mailing — {{date}} · read deadline {{deadline}} (14 days from mailing)",
+        "scheduled_mailing_format_hold": "Scheduled for mailing — {{date}} · read deadline: until {{lastDay}} inclusive"
       },
       "pakiety": {
         "payment_modal": {
@@ -1115,6 +1124,7 @@
           "unit": "submissions"
         },
         "guarantee": "14-day guarantee — no buyer read = automatic credit refund to wallet. You buy submissions, not risk.",
+        "guarantee_hold": "The credit is charged only after the buyer reads the submission. Until {{holdUntil}} inclusive unread submissions do not expire and their credits stay reserved; after that day the 14-day rule and the refund on no read apply again.",
         "validity_info": "Purchased credits are valid for 12 months from the purchase date.",
         "compare": {
           "standard_badge": "STANDARD",
@@ -1123,6 +1133,7 @@
           "standard_b2": "Full proposal content + your photos and logo",
           "standard_b3": "Moderation before delivery (24h SLA)",
           "standard_b4": "14-day guarantee — refund on no read",
+          "standard_b4_hold": "Refund on no read — read deadline extended to {{holdUntil}}",
           "standard_when_html": "<strong>When to choose:</strong> you want many submissions at a lower price each — best for volume suppliers.",
           "premium_top": "⭐ TOP POSITION",
           "premium_badge": "PREMIUM",
@@ -1131,6 +1142,7 @@
           "premium_b2_html": "<em>Premium</em> mark in the email — visual distinction",
           "premium_b3": "Full content + photos + logo (same as Standard)",
           "premium_b4": "14-day guarantee — refund on no read",
+          "premium_b4_hold": "Refund on no read — read deadline extended to {{holdUntil}}",
           "premium_when_html": "<strong>When to choose:</strong> you prioritize visibility and want the buyer to see you first — best for premium products, categories new to the retailer, key seasonal windows."
         },
         "table": {
@@ -2223,6 +2235,7 @@
       "sup_empty": "No suppliers.",
       "date_none": "—",
       "date_legend": "Added to panel = when the offer reached the buyer panel · Planned send = first Tuesday after adding · Email sent = actual email date · Read deadline = 14 days from email sent.",
+      "date_legend_hold": "Added to panel = when the offer reached the buyer panel · Planned send = first Tuesday after adding · Email sent = actual email date · Read deadline = 14 days from email sent; until {{holdUntil}} inclusive reservations are not released, so the earliest deadline is the following day.",
       "prop_col_network": "Network",
       "prop_col_product": "Product",
       "prop_col_added": "Added to panel",
@@ -2600,6 +2613,10 @@
       "track_alert_pending_html_few": "<strong>{{count}}</strong> proposals awaiting read confirmation (14 days).",
       "track_alert_pending_html_many": "<strong>{{count}}</strong> proposals awaiting read confirmation (14 days).",
       "track_alert_pending_html_other": "<strong>{{count}}</strong> proposals awaiting read confirmation (14 days).",
+      "track_alert_pending_html_hold_one": "<strong>{{count}}</strong> proposal awaiting read confirmation (no expiry until {{holdUntil}}).",
+      "track_alert_pending_html_hold_few": "<strong>{{count}}</strong> proposals awaiting read confirmation (no expiry until {{holdUntil}}).",
+      "track_alert_pending_html_hold_many": "<strong>{{count}}</strong> proposals awaiting read confirmation (no expiry until {{holdUntil}}).",
+      "track_alert_pending_html_hold_other": "<strong>{{count}}</strong> proposals awaiting read confirmation (no expiry until {{holdUntil}}).",
       "track_alert_done": "All delivered proposals are confirmed.",
       "credits_settle": {
         "title": "PreConnect credits settlement",
@@ -2629,6 +2646,7 @@
       "settle_row_waiting": "Waiting",
       "settle_more_format": "+{{count}} more",
       "track_tracking_label": "14-day tracking",
+      "track_tracking_label_hold": "Read deadline: until {{lastDay}} inclusive",
       "track_days_left_format": "{{count}} days left",
       "track_badge_email_opened": "Email opened",
       "track_badge_auto_app": "List/app",

@@ -10,6 +10,7 @@
       "queued": "Propozycja w kolejce do wysyłki w najbliższym terminie mailingowym.",
       "approved": "Propozycja zatwierdzona — zostanie wysłana w zaplanowanym terminie.",
       "sent": "Propozycja dostarczona do kupca. Oczekujemy potwierdzenia odczytu (14 dni).",
+      "sent_hold": "Propozycja dostarczona do kupca. Czeka na odczyt. Do {{holdUntil}} włącznie nie wygasa, a kredyt pozostaje zarezerwowany.",
       "read": "Kupiec zapoznał się z propozycją.",
       "read_manual": "Kupiec potwierdził zapoznanie się z propozycją.",
       "unread_expired": "Propozycja nie została odczytana w ciągu 14 dni. Środki zwrócono na portfel.",
@@ -154,7 +155,9 @@
         "preconnect_li_2_strong": "Wysyłki",
         "preconnect_li_2_rest": " realizowane są w pierwszy wtorek miesiąca. Każda wysyłka do sieci = 1 kredyt z pakietu.",
         "preconnect_li_3_strong": "Złota zasada 14 dni:",
+        "preconnect_li_3_strong_hold": "Termin odczytu wydłużony do {{holdUntil}}:",
         "preconnect_li_3_rest": " jeśli kupiec nie otworzy propozycji w 14 dni, kredyt wraca automatycznie do Twojego pakietu.",
+        "preconnect_li_3_rest_hold": " do tego dnia włącznie nieodczytana propozycja nie wygasa, a kredyt pozostaje zarezerwowany. Kredyt jest pobierany dopiero, gdy kupiec otworzy propozycję. Po tym dniu wraca zasada 14 dni.",
         "fm_section_title": "Moduł Spotkania FM 2026 (targi)",
         "fm_li_1_strong": "Preferencje",
         "fm_li_1_rest": " (1–16 września): wybierasz 5 sieci głównych na każdy pakiet Business (min. 5) + dowolnie rezerwowych.",
@@ -225,8 +228,11 @@
           "body_no_title": "<strong>Wysłano</strong> propozycję",
           "sub": "czeka na otwarcie (max 14 dni)",
           "sub_deadline_format": "czeka na otwarcie do {{deadline}} — 14 dni od wysyłki e-maila do kupca ({{mailing}})",
+          "sub_deadline_format_hold": "czeka na otwarcie do {{lastDay}} włącznie · e-mail do kupca wysłany {{mailing}}",
           "sub_planned_format": "planowany e-mail do kupca {{mailing}} (pierwszy wtorek miesiąca) · czeka na otwarcie do {{deadline}} — 14 dni od wysyłki e-maila",
-          "sub_awaiting_confirmation_format": "mailing planowany na {{mailing}} — czeka na potwierdzenie wysyłki e-maila · przewidywany termin odczytu {{deadline}} (14 dni od mailingu)"
+          "sub_planned_format_hold": "planowany e-mail do kupca {{mailing}} (pierwszy wtorek miesiąca) · czeka na otwarcie do {{lastDay}} włącznie",
+          "sub_awaiting_confirmation_format": "mailing planowany na {{mailing}} — czeka na potwierdzenie wysyłki e-maila · przewidywany termin odczytu {{deadline}} (14 dni od mailingu)",
+          "sub_awaiting_confirmation_format_hold": "mailing planowany na {{mailing}} — czeka na potwierdzenie wysyłki e-maila · przewidywany termin odczytu: do {{lastDay}} włącznie"
         },
         "expired": {
           "body_with_title": "<strong>Wysyłka wygasła</strong> <em>„{{title}}\"</em>",
@@ -810,6 +816,7 @@
         "card_title": "Wyślij propozycję do sieci",
         "cancel": "Anuluj",
         "guarantee_alert": "Gwarancja 14 dni — jeśli kupiec nie otworzy propozycji, środki wracają automatycznie na portfel.",
+        "guarantee_alert_hold": "Kredyt jest pobierany dopiero, gdy kupiec otworzy propozycję. Do {{holdUntil}} włącznie nieodczytana propozycja nie wygasa, a kredyt pozostaje zarezerwowany; po tym dniu wraca zasada 14 dni.",
         "offer_label": "Propozycja",
         "select_empty": "— wybierz —",
         "no_offers_warning_pre": "Brak aktywnych propozycji. ",
@@ -845,6 +852,7 @@
         "cost_value_format": "1 wysyłka ({{perSend}} EUR)",
         "remaining_value_format": "{{remaining}}/{{max}} wysyłek",
         "rule_html": "<strong>⭐ Złota zasada 14 dni:</strong> jeśli kupiec nie otworzy propozycji w ciągu 14 dni, kredyt automatycznie wraca na Twój portfel.",
+        "rule_html_hold": "<strong>⭐ Termin odczytu wydłużony do {{holdUntil}}:</strong> do tego dnia włącznie nieodczytana propozycja nie wygasa, a kredyt pozostaje zarezerwowany. Po tym dniu wraca zasada 14 dni.",
         "cancel": "Anuluj",
         "confirm": "Wyślij propozycję"
       },
@@ -1033,7 +1041,8 @@
         "refund_pending": "zwrot w toku",
         "awaiting": "oczekuje",
         "empty": "Brak wysyłek.",
-        "scheduled_mailing_format": "Zaplanowane do mailingu — {{date}} · termin odczytu {{deadline}} (14 dni od mailingu)"
+        "scheduled_mailing_format": "Zaplanowane do mailingu — {{date}} · termin odczytu {{deadline}} (14 dni od mailingu)",
+        "scheduled_mailing_format_hold": "Zaplanowane do mailingu — {{date}} · termin odczytu do {{lastDay}} włącznie"
       },
       "pakiety": {
         "payment_modal": {
@@ -1115,6 +1124,7 @@
           "unit": "wysyłek"
         },
         "guarantee": "Gwarancja 14 dni — brak odczytu przez kupca = automatyczny zwrot kredytu na portfel. Kupujesz wysyłki, nie ryzyko.",
+        "guarantee_hold": "Kredyt jest pobierany dopiero po odczycie propozycji przez kupca. Do {{holdUntil}} włącznie nieodczytane propozycje nie wygasają, a ich kredyty pozostają zarezerwowane; po tym dniu wraca zasada 14 dni i zwrot kredytu przy braku odczytu.",
         "validity_info": "Zakupione kredyty są ważne przez 12 miesięcy od daty zakupu.",
         "compare": {
           "standard_badge": "STANDARD",
@@ -1123,6 +1133,7 @@
           "standard_b2": "Pełna treść propozycji + Twoje zdjęcia i logo",
           "standard_b3": "Moderacja przed wysyłką (24h SLA)",
           "standard_b4": "Gwarancja 14 dni — zwrot przy braku odczytu",
+          "standard_b4_hold": "Zwrot przy braku odczytu — termin odczytu wydłużony do {{holdUntil}}",
           "standard_when_html": "<strong>Kiedy wybrać:</strong> chcesz dużo wysyłek po niższej cenie/szt. — najlepsze dla wolumenowych dostawców.",
           "premium_top": "⭐ TOP POZYCJA",
           "premium_badge": "PREMIUM",
@@ -1131,6 +1142,7 @@
           "premium_b2_html": "Oznaczenie <em>Premium</em> w mailu — wyróżnienie wizualne",
           "premium_b3": "Pełna treść + zdjęcia + logo (jak Standard)",
           "premium_b4": "Gwarancja 14 dni — zwrot przy braku odczytu",
+          "premium_b4_hold": "Zwrot przy braku odczytu — termin odczytu wydłużony do {{holdUntil}}",
           "premium_when_html": "<strong>Kiedy wybrać:</strong> stawiasz na widoczność i chcesz żeby kupiec zobaczył Cię od razu — najlepsze dla premium produktów, kategorii nowych dla sieci, kluczowych okien sezonu."
         },
         "table": {
@@ -2223,6 +2235,7 @@
       "sup_empty": "Brak dostawców.",
       "date_none": "—",
       "date_legend": "Dodano do panelu = kiedy oferta trafiła do panelu kupca · Planowana wysyłka = pierwszy wtorek od dodania · Wysłano e-mail = realna data wysyłki maila · Termin odczytu = 14 dni od wysłania e-maila.",
+      "date_legend_hold": "Dodano do panelu = kiedy oferta trafiła do panelu kupca · Planowana wysyłka = pierwszy wtorek od dodania · Wysłano e-mail = realna data wysyłki maila · Termin odczytu = 14 dni od wysłania e-maila; do {{holdUntil}} włącznie rezerwacje nie są zwalniane, więc najwcześniejszy termin to dzień następny.",
       "prop_col_network": "Sieć",
       "prop_col_product": "Produkt",
       "prop_col_added": "Dodano do panelu",
@@ -2600,6 +2613,10 @@
       "track_alert_pending_html_few": "<strong>{{count}}</strong> propozycje czekają na potwierdzenie odczytu (14 dni).",
       "track_alert_pending_html_many": "<strong>{{count}}</strong> propozycji czeka na potwierdzenie odczytu (14 dni).",
       "track_alert_pending_html_other": "<strong>{{count}}</strong> propozycji czeka na potwierdzenie odczytu (14 dni).",
+      "track_alert_pending_html_hold_one": "<strong>{{count}}</strong> propozycja czeka na potwierdzenie odczytu (do {{holdUntil}} bez wygaszania).",
+      "track_alert_pending_html_hold_few": "<strong>{{count}}</strong> propozycje czekają na potwierdzenie odczytu (do {{holdUntil}} bez wygaszania).",
+      "track_alert_pending_html_hold_many": "<strong>{{count}}</strong> propozycji czeka na potwierdzenie odczytu (do {{holdUntil}} bez wygaszania).",
+      "track_alert_pending_html_hold_other": "<strong>{{count}}</strong> propozycji czeka na potwierdzenie odczytu (do {{holdUntil}} bez wygaszania).",
       "track_alert_done": "Wszystkie dostarczone propozycje mają potwierdzenie.",
       "credits_settle": {
         "title": "Rozliczenie kredytów PreConnect",
@@ -2629,6 +2646,7 @@
       "settle_row_waiting": "Czeka",
       "settle_more_format": "+{{count}} więcej",
       "track_tracking_label": "Tracking 14 dni",
+      "track_tracking_label_hold": "Termin odczytu: do {{lastDay}} włącznie",
       "track_days_left_format": "{{count}} dni pozostało",
       "track_badge_email_opened": "Mail otwarty",
       "track_badge_auto_app": "Lista/app",

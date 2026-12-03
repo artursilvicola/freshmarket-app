@@ -64,7 +64,7 @@ export default {
         steps: [
           "Mailing PreConnect przychodzi z adresu newsletter@freshmarket.eu i zawiera propozycje dołączone od ostatniego mailingu. W **Mój profil → Subskrypcja mailingowa** widzisz datę następnego mailingu i możesz wycofać zgodę.",
           "**Otwarcie e-maila z mailingu albo wejście na listę propozycji w aplikacji (Propozycje asortymentowe lub Zapisane) oznacza propozycje jako odczytane.** Dotyczy to wszystkich nowych propozycji na liście naraz, bez otwierania szczegółów. Dostawca widzi w swoim panelu tylko ten fakt — bez Twoich danych.",
-          "Propozycje nieotwarte w ciągu 14 dni od mailingu wygasają po stronie dostawcy; w Twoim panelu nadal możesz je obejrzeć w historii listy.",
+          "Propozycje nieotwarte w ciągu 14 dni od mailingu wygasają po stronie dostawcy; w Twoim panelu nadal możesz je obejrzeć w historii listy. Do 31.01.2027 włącznie propozycje nie wygasają.",
         ],
       },
       {
@@ -167,7 +167,7 @@ export default {
         steps: [
           "The PreConnect mailing comes from newsletter@freshmarket.eu and contains the proposals added since the last mailing. In **My profile → Mailing subscription** you see the date of the next mailing and can withdraw consent.",
           "**Opening the mailing e-mail or entering the proposal list in the app (Proposals or Saved) marks proposals as read.** This applies to all new proposals on the list at once, without opening the details. The supplier sees only that fact in their panel — none of your data.",
-          "Proposals not opened within 14 days of the mailing expire on the supplier's side; you can still view them in your list history.",
+          "Proposals not opened within 14 days of the mailing expire on the supplier's side; you can still view them in your list history. Until 31 January 2027 inclusive proposals do not expire.",
         ],
       },
       {

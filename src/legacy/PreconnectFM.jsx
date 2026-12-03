@@ -1,4 +1,6 @@
 import { usesPreconnectCredit, countUsedCreditSlots, describeCreditUsage, isReleasedUnreadReservation } from "../lib/preconnect-credit-usage.js";
+// [fix/preconnect-reservation-hold] termin odczytu z jednym źródłem (lustro migracji 20261203120000)
+import { readDeadline, readLastDay, readDaysLeft, readWindowProgressPct, holdTextKey, reservationHoldBoundaryDay } from "../lib/preconnect-read-deadline.js";
 import { offerEnumLabel, offerEnumOptions } from "../lib/offer-enums.js";
 import { openGrantForm, editGrantForm, addCompany as grantAddCompany, removeCompany as grantRemoveCompany, submitStart as grantSubmitStart, submitFailed as grantSubmitFailed, canSubmit as grantCanSubmit, closeNeedsWarning as grantCloseNeedsWarning, isEditable as grantIsEditable, GRANT_REASONS } from "../lib/grant-form.js";
 import { useState, useRef, useMemo, useCallback, useEffect, Fragment, lazy, Suspense } from "react";
@@ -179,6 +181,15 @@ const STATUS_TIPS = {
   unread_expired: "Propozycja nie została odczytana w ciągu 14 dni. Środki zwrócono na portfel.",
   rejected: "Propozycja odrzucona przez administratora."
 };
+
+// [fix/preconnect-reservation-hold] Dymek statusu. Dla „sent” w trakcie wstrzymania pokazujemy regułę
+// przejściową (bez „14 dni”); po wstrzymaniu wraca zwykły tekst. Pozostałe statusy bez zmian.
+function statusTipText(t, status) {
+  const fallback = STATUS_TIPS[status] || "";
+  if (!status || typeof t !== "function") return fallback;
+  const key = status === "sent" ? holdTextKey("common.status_tips.sent") : `common.status_tips.${status}`;
+  return t(key, { defaultValue: fallback, holdUntil: holdUntilLabel() });
+}
 
 // [B2B Round prod-rollout / UX] Codex feedback: pełne etykiety zamiast skrótów
 // "Dost. · Nieprzecz." — w UI mamy miejsce na pełny tekst, badge i tak był
@@ -704,12 +715,34 @@ function isMailingActive(send) {
   return today >= md;
 }
 
-// [28.09] Termin odczytu = data mailingu (pierwszy wtorek miesiąca lub realny stempel)
-// + 14 dni — lustro RPC expire_legacy_sends_14d (migracja 044). Zwraca Date (północ).
+// [28.09] Termin odczytu = data mailingu (pierwszy wtorek miesiąca lub realny stempel) + 14 dni.
+// [fix/preconnect-reservation-hold] …ale nie wcześniej niż koniec wstrzymania rezerwacji (31.01.2027 włącznie).
+// Lustro bazy: expire_legacy_sends_14d_at (migracja 20261203120000). Zwraca Date (północ) = dzień graniczny:
+// propozycja wygasa z jego początkiem, ostatni pełny dzień na odczyt to sendReadLastDay.
 function sendReadDeadline(send) {
-  const d = new Date(sendMailingDate(send)); d.setHours(0, 0, 0, 0);
-  d.setDate(d.getDate() + 14);
-  return d;
+  return readDeadline(sendMailingDate(send));
+}
+function sendReadLastDay(send) {
+  return readLastDay(sendMailingDate(send));
+}
+// Dni do terminu liczone z dat (pole daysLeft zapisane w rekordzie nie jest odświeżane — nie używać).
+function sendReadDaysLeft(send) {
+  return readDaysLeft(sendMailingDate(send));
+}
+// Ostatni dzień wstrzymania zwalniania rezerwacji jako DD.MM.RRRR (dzisiaj: 31.01.2027).
+function holdUntilLabel() {
+  const d = new Date(reservationHoldBoundaryDay()); d.setDate(d.getDate() - 1);
+  return fmtMailingDateDMY(d);
+}
+// Parametry dat do tekstów o terminie odczytu (zwykłych i wariantu „_hold”).
+function readDeadlineTextParams(send) {
+  return {
+    date: fmtMailingDateDMY(sendMailingDate(send)),
+    mailing: fmtMailingDateDMY(sendMailingDate(send)),
+    deadline: fmtMailingDateDMY(sendReadDeadline(send)),
+    lastDay: fmtMailingDateDMY(sendReadLastDay(send)),
+    holdUntil: holdUntilLabel(),
+  };
 }
 
 // Format DD.MM.RRRR dla etykiety "Zaplanowane do mailingu — DD.MM.RRRR".
@@ -4508,13 +4541,12 @@ export function PageDashboard({ offers, sends, nav, rem, wallet, refundNotifs, d
       events.push({ ts, dot: "#059669", type: "buyer_viewed", title: ofTitle, sub: t("supplier.dashboard.activity.buyer_viewed.sub") });
     } else if (s.status === "sent") {
       // [28.09] Reguła 14 dni liczy się od daty mailingu (pierwszy wtorek miesiąca), nie od wysłania propozycji.
-      const mailing = fmtMailingDateDMY(sendMailingDate(s)), deadline = fmtMailingDateDMY(sendReadDeadline(s));
       // [28.09 review Codexa] tylko REALNY znacznik wysyłki daje wariant „14 dni od wysyłki e-maila”;
       // bez znacznika: plan (przed planowanym wtorkiem) albo „czeka na potwierdzenie wysyłki” (po nim).
       const today0 = new Date(); today0.setHours(0, 0, 0, 0);
       const subKey = hasRealMailingStamp(s) ? "sub_deadline_format"
         : (today0.getTime() > sendMailingDate(s).getTime() ? "sub_awaiting_confirmation_format" : "sub_planned_format");
-      events.push({ ts, dot: "#2563eb", type: "sent", title: ofTitle, sub: t("supplier.dashboard.activity.sent." + subKey, { mailing, deadline }) });
+      events.push({ ts, dot: "#2563eb", type: "sent", title: ofTitle, sub: t(holdTextKey("supplier.dashboard.activity.sent." + subKey), readDeadlineTextParams(s)) });
     } else if (["unread_expired", "refunded"].includes(s.status)) {
       events.push({ ts, dot: "#94a3b8", type: "expired", title: ofTitle, sub: t("supplier.dashboard.activity.expired.sub") });
     }
@@ -5006,7 +5038,7 @@ function HelpStripDashboard() {
           <ul style={{ margin:0, paddingLeft:18 }}>
             <li><strong>{t("supplier.dashboard.help_strip.preconnect_li_1_strong")}</strong>{t("supplier.dashboard.help_strip.preconnect_li_1_rest")}<em>{t("supplier.dashboard.help_strip.preconnect_li_1_em")}</em>{t("supplier.dashboard.help_strip.preconnect_li_1_end")}</li>
             <li><strong>{t("supplier.dashboard.help_strip.preconnect_li_2_strong")}</strong>{t("supplier.dashboard.help_strip.preconnect_li_2_rest")}</li>
-            <li><strong>{t("supplier.dashboard.help_strip.preconnect_li_3_strong")}</strong>{t("supplier.dashboard.help_strip.preconnect_li_3_rest")}</li>
+            <li><strong>{t(holdTextKey("supplier.dashboard.help_strip.preconnect_li_3_strong"), { holdUntil: holdUntilLabel() })}</strong>{t(holdTextKey("supplier.dashboard.help_strip.preconnect_li_3_rest"), { holdUntil: holdUntilLabel() })}</li>
           </ul>
           <div style={{ fontWeight:700, color:"#7c3aed", marginTop:10, marginBottom:5, display:"flex", alignItems:"center", gap:6 }}>
             <Calendar size={12} /> {t("supplier.dashboard.help_strip.fm_section_title")}
@@ -5195,7 +5227,7 @@ export function PageWysylki({ sends, offers, pkgUsed, creditUsage, pkgMax, pkgPl
           <Card title={t("supplier.wysylki.new.card_title")} icon={Send} actions={<Btn sm outline onClick={()=>setView("sieci")}><X size={11}/> {t("supplier.wysylki.new.cancel")}</Btn>}>
             <div style={{ display:"flex",gap:8,padding:"10px 14px",background:"#f0fdf4",borderRadius:8,marginBottom:16,fontSize:12,color:"#047857",border:"1px solid #bbf7d0" }}>
               <ShieldCheck size={14} color="#059669" style={{ flexShrink:0,marginTop:1 }}/>
-              <div>{t("supplier.wysylki.new.guarantee_alert")}</div>
+              <div>{t(holdTextKey("supplier.wysylki.new.guarantee_alert"), { holdUntil: holdUntilLabel() })}</div>
             </div>
             <div style={{ display:"grid",gridTemplateColumns:"1fr 1fr",gap:14,marginBottom:14 }}>
               <Inp label={t("supplier.wysylki.new.offer_label")} required value={so} onChange={e=>setSo(e.target.value)}>
@@ -5302,15 +5334,15 @@ export function PageWysylki({ sends, offers, pkgUsed, creditUsage, pkgMax, pkgPl
                   </div>
                 </div>
                 {scheduled ? (
-                  <Badge color="#0369a1" bg="#e0f2fe">{t("supplier.finance.history.scheduled_mailing_format", { date: fmtMailingDateDMY(sendMailingDate(s)), deadline: fmtMailingDateDMY(sendReadDeadline(s)) })}</Badge>
+                  <Badge color="#0369a1" bg="#e0f2fe">{t(holdTextKey("supplier.finance.history.scheduled_mailing_format"), readDeadlineTextParams(s))}</Badge>
                 ) : (
-                  <span title={STATUS_TIPS[s.status]||""} style={{cursor:"help",display:"inline-flex",alignItems:"center",gap:2}}>
+                  <span title={statusTipText(t, s.status)} style={{cursor:"help",display:"inline-flex",alignItems:"center",gap:2}}>
                     <Badge color={sc?.[1]}>{sc?.[0]}</Badge>
                     {(s.status==="pending_moderation"||s.status==="queued")&&<Info size={11} color={sc?.[1]} style={{verticalAlign:"middle"}}/>}
                   </span>
                 )}
-                {s.sentAt && !isRead && !isExpired && !scheduled && s.daysLeft > 0 && (
-                  <span style={{ fontSize:11,color:"#d97706",background:"#fffbeb",padding:"2px 8px",borderRadius:6,border:"1px solid #fde68a" }}>{t("supplier.wysylki.history.days_left_format", { count: s.daysLeft })}</span>
+                {s.sentAt && s.status==="sent" && !isRead && !isExpired && !scheduled && sendReadDaysLeft(s) > 0 && (
+                  <span style={{ fontSize:11,color:"#d97706",background:"#fffbeb",padding:"2px 8px",borderRadius:6,border:"1px solid #fde68a" }}>{t("supplier.wysylki.history.days_left_format", { count: sendReadDaysLeft(s) })}</span>
                 )}
                 {isExpired && (
                   <span style={{ fontSize:11,color:"#059669",background:"#d1fae5",padding:"2px 8px",borderRadius:6,fontWeight:600 }}>{CREDITS_UI_SUPPLIER ? t("supplier.finance.credits.refund" + pluralSuffixPL(1) + "_format", { count: 1 }) : `+${getPlanById(co?.pkg)?.perSend||40}€`}</span>
@@ -5363,7 +5395,7 @@ export function PageWysylki({ sends, offers, pkgUsed, creditUsage, pkgMax, pkgPl
               </div>
 
               <div style={{ fontSize:12,color:"#64748b",background:"#f0fdf4",border:"1px solid #bbf7d0",borderRadius:8,padding:"10px 12px",marginBottom:18,lineHeight:1.5 }}>
-                <Trans i18nKey="supplier.wysylki.confirm_modal.rule_html" ns="legacy" components={{ strong: <strong style={{ color:"#065f46" }} /> }}/>
+                <Trans i18nKey={holdTextKey("supplier.wysylki.confirm_modal.rule_html")} ns="legacy" values={{ holdUntil: holdUntilLabel() }} components={{ strong: <strong style={{ color:"#065f46" }} /> }}/>
               </div>
 
               <div style={{ display:"flex",gap:10,justifyContent:"flex-end" }}>
@@ -7067,9 +7099,9 @@ export function PageFinanse({ wallet, sends, offers, co, setCo, fl, nav, buyPack
                         (status sent, ale mailing jeszcze nie ruszył) pokazujemy dostawcy
                         "Zaplanowane do mailingu — DD.MM.RRRR" zamiast statusu odczytu. */}
                     {PRECONNECT_MAILING_DATE_LOGIC && s.status==="sent" && !isMailingActive(s) ? (
-                      <Badge color="#0369a1" bg="#e0f2fe">{t("supplier.finance.history.scheduled_mailing_format", { date: fmtMailingDateDMY(sendMailingDate(s)), deadline: fmtMailingDateDMY(sendReadDeadline(s)) })}</Badge>
+                      <Badge color="#0369a1" bg="#e0f2fe">{t(holdTextKey("supplier.finance.history.scheduled_mailing_format"), readDeadlineTextParams(s))}</Badge>
                     ) : (
-                      <span title={STATUS_TIPS[s.status]||""} style={{cursor:"help",display:"inline-flex",alignItems:"center",gap:2}}>
+                      <span title={statusTipText(t, s.status)} style={{cursor:"help",display:"inline-flex",alignItems:"center",gap:2}}>
                         <Badge color={sc?.[1]}>{sc?.[0]}</Badge>
                         {(s.status==="pending_moderation"||s.status==="queued")&&<Info size={11} color={sc?.[1]} style={{verticalAlign:"middle"}}/>}
                       </span>
@@ -7386,7 +7418,7 @@ export function PageFinansePakiety({ co, setCo, fl, buyPackage, orders, wallet, 
 
       <div style={{ display:"flex",gap:10,padding:"12px 16px",background:"#f0fdf4",borderRadius:10,marginBottom:20,border:"1px solid #bbf7d0",fontSize:13,color:"#047857" }}>
         <ShieldCheck size={16} color="#059669" style={{ flexShrink:0,marginTop:1 }}/>
-        <div>{t("supplier.finance.pakiety.guarantee")}</div>
+        <div>{t(holdTextKey("supplier.finance.pakiety.guarantee"), { holdUntil: holdUntilLabel() })}</div>
       </div>
 
       {/* [feat/credits-validity-and-expiry-ui — Lany #4] Info o ważności kredytów PRZED zakupem. */}
@@ -7410,7 +7442,7 @@ export function PageFinansePakiety({ co, setCo, fl, buyPackage, orders, wallet, 
             <li><Trans i18nKey="supplier.finance.pakiety.compare.standard_b1_html" ns="legacy" components={{ strong: <strong /> }}/></li>
             <li>{t("supplier.finance.pakiety.compare.standard_b2")}</li>
             <li>{t("supplier.finance.pakiety.compare.standard_b3")}</li>
-            <li>{t("supplier.finance.pakiety.compare.standard_b4")}</li>
+            <li>{t(holdTextKey("supplier.finance.pakiety.compare.standard_b4"), { holdUntil: holdUntilLabel() })}</li>
           </ul>
           <div style={{ marginTop:10,padding:"7px 10px",background:"#eff6ff",borderRadius:6,fontSize:11,color:"#1e3a5f",lineHeight:1.5 }}>
             <Trans i18nKey="supplier.finance.pakiety.compare.standard_when_html" ns="legacy" components={{ strong: <strong /> }}/>
@@ -7427,7 +7459,7 @@ export function PageFinansePakiety({ co, setCo, fl, buyPackage, orders, wallet, 
             <li><Trans i18nKey="supplier.finance.pakiety.compare.premium_b1_html" ns="legacy" components={{ strong: <strong /> }}/></li>
             <li><Trans i18nKey="supplier.finance.pakiety.compare.premium_b2_html" ns="legacy" components={{ em: <span style={{ background:"#fef3c7",color:"#92400e",padding:"1px 6px",borderRadius:4,fontSize:10,fontWeight:700 }} /> }}/></li>
             <li>{t("supplier.finance.pakiety.compare.premium_b3")}</li>
-            <li>{t("supplier.finance.pakiety.compare.premium_b4")}</li>
+            <li>{t(holdTextKey("supplier.finance.pakiety.compare.premium_b4"), { holdUntil: holdUntilLabel() })}</li>
           </ul>
           <div style={{ marginTop:10,padding:"7px 10px",background:"#fffbeb",borderRadius:6,fontSize:11,color:"#78350f",lineHeight:1.5 }}>
             <Trans i18nKey="supplier.finance.pakiety.compare.premium_when_html" ns="legacy" components={{ strong: <strong /> }}/>
@@ -9777,14 +9809,14 @@ function PipelineSplitV2({ sends, offers, retailers, companies, dbCapacity, onTo
     return [...m.values()].map(({ co, sends: ss }) => {
       const inPanelSends = ss.filter(s => IN_PANEL.includes(s.status));
       const deadlines = ss.filter(s => s.status === "sent")
-        .map(s => { const d = new Date(sendMailingDate(s)); d.setDate(d.getDate() + 14); d.setHours(0, 0, 0, 0); return d; })
+        .map(s => sendReadDeadline(s))
         .filter(d => d >= today0);
       // Propozycje do master-detail (rozwinięcie wiersza dostawcy).
       const proposals = ss.map(s => {
         const o = getOffer(s.offerId, offers);
         const added = IN_PANEL.includes(s.status) ? parseLocalDate(s.sentAt || s.data?.sentAt || s.sendDate || s.data?.sendDate) : null;
         const ed = emailDate(s);
-        const dl = s.status === "sent" ? (() => { const d = new Date(sendMailingDate(s)); d.setDate(d.getDate() + 14); return d; })() : null;
+        const dl = s.status === "sent" ? sendReadDeadline(s) : null;
         return {
           id: s.id, offer: o, send: s, status: s.status,
           retailerName: getRetailer(s.retailerId)?.name || ("#" + s.retailerId),
@@ -9917,7 +9949,7 @@ function PipelineSplitV2({ sends, offers, retailers, companies, dbCapacity, onTo
             </div>
           </Card>
           <div style={{ marginTop: 12, fontSize: 11, color: "#94a3b8", lineHeight: 1.6 }}>
-            {t("admin.pipeline_split.date_legend")}
+            {t(holdTextKey("admin.pipeline_split.date_legend"), { holdUntil: holdUntilLabel() })}
           </div>
         </>
       )}
@@ -10222,7 +10254,7 @@ export function PageAdminPipeline({ sends, setSends, onRetailerEmailSent, offers
       {tab==="track"&&<>
         <Alrt type={sentSends.filter(s=>s.status==="sent").length>0?"warning":"success"}>
           {sentSends.filter(s=>s.status==="sent").length>0
-            ? <Trans i18nKey="admin.pipeline.track_alert_pending_html" ns="legacy" count={sentSends.filter(s=>s.status==="sent").length} values={{ count: sentSends.filter(s=>s.status==="sent").length }} components={{ strong: <strong /> }}/>
+            ? <Trans i18nKey={holdTextKey("admin.pipeline.track_alert_pending_html")} ns="legacy" count={sentSends.filter(s=>s.status==="sent").length} values={{ count: sentSends.filter(s=>s.status==="sent").length, holdUntil: holdUntilLabel() }} components={{ strong: <strong /> }}/>
             : t("admin.pipeline.track_alert_done")}
         </Alrt>
         {Object.keys(emailableByR).length>0&&<Card title={t("admin.pipeline.email_pending_card_title")} icon={Mail}>
@@ -10300,10 +10332,10 @@ export function PageAdminPipeline({ sends, setSends, onRetailerEmailSent, offers
                     nie pokazujemy aktywnego countdownu 14 dni — tylko "Zaplanowane
                     do mailingu — DD.MM.RRRR". */}
                 {s.status==="sent" && PRECONNECT_MAILING_DATE_LOGIC && !isMailingActive(s) ? (
-                  <div style={{ marginTop:5 }}><Badge color="#0369a1" bg="#e0f2fe">{t("supplier.finance.history.scheduled_mailing_format", { date: fmtMailingDateDMY(sendMailingDate(s)), deadline: fmtMailingDateDMY(sendReadDeadline(s)) })}</Badge></div>
+                  <div style={{ marginTop:5 }}><Badge color="#0369a1" bg="#e0f2fe">{t(holdTextKey("supplier.finance.history.scheduled_mailing_format"), readDeadlineTextParams(s))}</Badge></div>
                 ) : s.status==="sent" ? (<div style={{ marginTop:5 }}>
-                  <div style={{ display:"flex",justifyContent:"space-between",fontSize:10,color:"#94a3b8",marginBottom:2 }}><span>{t("admin.pipeline.track_tracking_label")}</span><span style={{ color:s.daysLeft<=3?"#dc2626":"#f59e0b" }}>{t("admin.pipeline.track_days_left_format", { count: s.daysLeft })}</span></div>
-                  <div style={{ background:"#e2e8f0",borderRadius:3,height:4,overflow:"hidden" }}><div style={{ height:"100%",background:s.daysLeft<=3?"#dc2626":"#f59e0b",width:`${((14-s.daysLeft)/14)*100}%` }}/></div>
+                  <div style={{ display:"flex",justifyContent:"space-between",fontSize:10,color:"#94a3b8",marginBottom:2 }}><span>{t(holdTextKey("admin.pipeline.track_tracking_label"), readDeadlineTextParams(s))}</span><span style={{ color:sendReadDaysLeft(s)<=3?"#dc2626":"#f59e0b" }}>{t("admin.pipeline.track_days_left_format", { count: sendReadDaysLeft(s) })}</span></div>
+                  <div style={{ background:"#e2e8f0",borderRadius:3,height:4,overflow:"hidden" }}><div style={{ height:"100%",background:sendReadDaysLeft(s)<=3?"#dc2626":"#f59e0b",width:`${readWindowProgressPct(sendMailingDate(s))}%` }}/></div>
                 </div>) : null}
               </div>
               <div style={{ display:"flex",gap:5,flexShrink:0 }}>
@@ -12062,7 +12094,7 @@ export function PageAdminFirmy({ limits, updateLimit, sends, offers, orders, fl,
             <div key={s.id} style={{ display:"flex",gap:8,alignItems:"center",padding:"6px 0",borderBottom:"1px solid #f1f5f9",fontSize:12 }}>
               <span style={{ fontSize:14 }}>{CEMOJI[o?.category]||"📦"}</span>
               <div style={{ flex:1 }}>{o?.title||o?.product||t("admin.firmy.sends_row_fallback_offer")} → {r?.name||t("admin.firmy.sends_row_fallback_retailer")}</div>
-              <span title={STATUS_TIPS[s.status]||""} style={{ cursor:"help" }}>
+              <span title={statusTipText(t, s.status)} style={{ cursor:"help" }}>
                 <Badge color={STATUS_MAP[s.status]?.[1]}>{STATUS_MAP[s.status]?.[0]||s.status}</Badge>
               </span>
             </div>
@@ -12694,7 +12726,7 @@ export function PageAdminFirmy({ limits, updateLimit, sends, offers, orders, fl,
                                   <div style={{ overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap" }}>{o?.title||o?.product||t("admin.firmy.sends_row_fallback_offer")} → {r?.name||t("admin.firmy.sends_row_fallback_retailer")}</div>
                                   {(s.sentAt || s.sendDate) && <div style={{ fontSize:10,color:"#94a3b8" }}>{s.sentAt || s.sendDate}</div>}
                                 </div>
-                                <span title={t(`common.status_tips.${s.status}`, { defaultValue: STATUS_TIPS[s.status]||"" })} style={{ cursor:"help",flexShrink:0 }}>
+                                <span title={statusTipText(t, s.status)} style={{ cursor:"help",flexShrink:0 }}>
                                   <Badge color={STATUS_MAP[s.status]?.[1]}>{t(`common.status_map.${s.status}`, { defaultValue: STATUS_MAP[s.status]?.[0]||s.status })}</Badge>
                                 </span>
                               </div>

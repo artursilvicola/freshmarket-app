@@ -17,7 +17,7 @@ export default {
           "Przygotowujesz profil firmy i propozycje w panelu.",
           "Wysyłasz propozycję do wybranej sieci. Administrator ją moderuje, a po zatwierdzeniu trafia do panelu kupca i do najbliższego mailingu PreConnect.",
           "Kupiec otwiera e-mail z mailingu albo wchodzi na listę propozycji w swoim panelu — wtedy pobierany jest 1 kredyt z Twojego pakietu i dostajesz powiadomienie.",
-          "Jeśli kupiec nie otworzy propozycji w ciągu 14 dni od mailingu, rezerwacja kredytu jest zwalniana (złota zasada 14 dni).",
+          "Jeśli kupiec nie otworzy propozycji w ciągu 14 dni od mailingu, rezerwacja kredytu jest zwalniana (złota zasada 14 dni). Wyjątek do 31.01.2027 włącznie: nieodczytane propozycje nie wygasają, a kredyt pozostaje zarezerwowany.",
         ],
         notes: [
           "Mailing PreConnect do kupców wysyła administrator w pierwszy wtorek miesiąca. Dokładną datę najbliższego mailingu widzisz na Dashboardzie („Najbliższe okno wysyłki”) i przy każdej sieci.",
@@ -131,7 +131,7 @@ export default {
           "Po pierwszym odczycie dostajesz **jedno powiadomienie e-mail** o tym, że kupiec zobaczył propozycję. Kolejne otwarcia tej samej propozycji nie wysyłają kolejnych maili i nie pobierają kolejnych kredytów.",
           "Na **Dashboardzie** widzisz liczniki z ostatnich 30 dni: czekają na otwarcie, zobaczone/rozliczone, wygasłe, współczynnik zobaczeń, oraz „Ostatnią aktywność”.",
           "W **Wysyłki → Sieci handlowe** każda sieć pokazuje „X/Y propozycji przeczytanych” — tylko dla Twoich wysyłek.",
-          "Jeśli kupiec nie otworzy propozycji w ciągu 14 dni od mailingu, wysyłka przechodzi do **Wygasłe**, a rezerwacja kredytu wraca do puli. Zwroty widzisz na Dashboardzie i w Finansach.",
+          "Jeśli kupiec nie otworzy propozycji w ciągu 14 dni od mailingu, wysyłka przechodzi do **Wygasłe**, a rezerwacja kredytu wraca do puli. Zwroty widzisz na Dashboardzie i w Finansach. Do 31.01.2027 włącznie propozycje nie wygasają po 14 dniach — czekają na odczyt, a rezerwacja kredytu trwa.",
         ],
       },
       {
@@ -171,7 +171,7 @@ export default {
           "You prepare your company profile and proposals in the panel.",
           "You send a proposal to a chosen chain. The administrator moderates it; once approved it appears in the buyer's panel and is included in the next PreConnect mailing.",
           "When the buyer opens the mailing e-mail or enters the proposal list in their panel, 1 credit is taken from your package and you receive a notification.",
-          "If the buyer does not open the proposal within 14 days of the mailing, the credit reservation is released (the 14-day rule).",
+          "If the buyer does not open the proposal within 14 days of the mailing, the credit reservation is released (the 14-day rule). Exception until 31 January 2027 inclusive: unread proposals do not expire and the credit stays reserved.",
         ],
         notes: [
           "The administrator sends the PreConnect mailing to buyers on the first Tuesday of the month. The exact date of the next mailing is shown on the Dashboard (“Next sending window”) and next to each chain.",
@@ -285,7 +285,7 @@ export default {
           "After the first read you get **one e-mail notification** that the buyer has seen the proposal. Further openings of the same proposal send no further e-mails and charge no further credits.",
           "On the **Dashboard** you see the last 30 days: waiting to be opened, seen/settled, expired, view rate, and “Recent activity”.",
           "In **Sendings → Retail chains** each chain shows “X/Y proposals read” — for your sendings only.",
-          "If the buyer does not open the proposal within 14 days of the mailing, the sending moves to **Expired** and the credit reservation returns to the pool. Refunds are shown on the Dashboard and in Finance.",
+          "If the buyer does not open the proposal within 14 days of the mailing, the sending moves to **Expired** and the credit reservation returns to the pool. Refunds are shown on the Dashboard and in Finance. Until 31 January 2027 inclusive proposals do not expire after 14 days — they keep waiting for a read and the credit reservation continues.",
         ],
       },
       {

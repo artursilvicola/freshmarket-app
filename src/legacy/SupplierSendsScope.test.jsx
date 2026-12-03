@@ -14,6 +14,7 @@ vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: lang.t, i18n: { la
 vi.mock("../i18n", () => ({ default: { language: "pl", t: (k) => k } }));
 vi.mock("../lib/supabase", () => ({ supabase: {}, isSupabaseConfigured: true }));
 import { PageWysylki, PageDashboard } from "./PreconnectFM.jsx";
+import { readLastDay } from "../lib/preconnect-read-deadline.js";
 const i18n = createInstance();
 await i18n.init({ lng: "pl", fallbackLng: false, defaultNS: "legacy", resources: { pl: { legacy: pl }, en: { legacy: en } } });
 function render(component, lng = "pl") { lang.t = i18n.getFixedT(lng, "legacy"); let tree; act(() => { tree = create(component); }); return tree; }
@@ -64,61 +65,117 @@ describe("PageWysylki — Sieci handlowe: tylko własne wysyłki dostawcy", () =
 
 const dashProps = { offers: [], nav: () => {}, rem: 4, wallet: { balance: 0, transactions: [] }, refundNotifs: [], dismissRefund: () => {}, fmSettings: null, accountId: "s1", co: { id: "co1" }, pkgMax: 5, pkgUsed: 1 };
 
-describe("PageDashboard — reguła 14 dni od daty mailingu", () => {
-  it("propozycja z 21.09 (mailing 06.10 jeszcze nie ruszył): e-mail 06.10.2026, termin odczytu 20.10.2026", () => {
-    const tree = render(<PageDashboard {...dashProps} sends={[own]} />);
+// [fix/preconnect-reservation-hold] Do 31.01.2027 włącznie obowiązuje wstrzymanie zwalniania rezerwacji, więc zwykłą
+// regułę 14 dni sprawdzamy na datach PO wstrzymaniu (marzec–listopad 2027), a regułę przejściową w osobnym bloku niżej.
+describe("PageDashboard — reguła 14 dni od daty mailingu (po wstrzymaniu, daty 2027)", () => {
+  const AFTER_NOW = "2027-03-29T10:00:00";
+  const ownA = { ...own, sendDate: "2027-03-22", createdAt: "2027-03-22T10:00:00" };
+  beforeAll(() => vi.setSystemTime(new Date(AFTER_NOW)));
+  afterAll(() => vi.setSystemTime(new Date("2026-09-28T10:00:00")));
+
+  it("propozycja z 22.03 (mailing 06.04 jeszcze nie ruszył): e-mail 06.04.2027, termin odczytu 20.04.2027", () => {
+    const tree = render(<PageDashboard {...dashProps} sends={[ownA]} />);
     const out = text(tree);
-    expect(out).toContain("planowany e-mail do kupca 06.10.2026 (pierwszy wtorek miesiąca) · czeka na otwarcie do 20.10.2026 — 14 dni od wysyłki e-maila");
+    expect(out).toContain("planowany e-mail do kupca 06.04.2027 (pierwszy wtorek miesiąca) · czeka na otwarcie do 20.04.2027 — 14 dni od wysyłki e-maila");
     expect(out).not.toContain("max 14 dni");
+    expect(out).not.toContain("włącznie");
     act(() => tree.unmount());
   });
-  it("po realnym mailingu (stempel 22.09): czeka na otwarcie do 06.10.2026 — 14 dni od e-maila 22.09.2026", () => {
-    const sent = { ...own, id: "a2", sendDate: "2026-09-15", mailingSentAt: "2026-09-22T08:00:00Z" };
+  it("po realnym mailingu (stempel 22.03): czeka na otwarcie do 05.04.2027 — 14 dni od e-maila 22.03.2027", () => {
+    const sent = { ...ownA, id: "a2", sendDate: "2027-03-15", mailingSentAt: "2027-03-22T08:00:00Z" };
     const tree = render(<PageDashboard {...dashProps} sends={[sent]} />);
-    expect(text(tree)).toContain("czeka na otwarcie do 06.10.2026 — 14 dni od wysyłki e-maila do kupca (22.09.2026)");
+    expect(text(tree)).toContain("czeka na otwarcie do 05.04.2027 — 14 dni od wysyłki e-maila do kupca (22.03.2027)");
     act(() => tree.unmount());
   });
   it("EN: ta sama reguła", () => {
-    const tree = render(<PageDashboard {...dashProps} sends={[own]} />, "en");
-    expect(text(tree)).toContain("planned e-mail to the buyer on 06.10.2026 (first Tuesday of the month) · awaiting open until 20.10.2026 — 14 days from the e-mail");
+    const tree = render(<PageDashboard {...dashProps} sends={[ownA]} />, "en");
+    expect(text(tree)).toContain("planned e-mail to the buyer on 06.04.2027 (first Tuesday of the month) · awaiting open until 20.04.2027 — 14 days from the e-mail");
     act(() => tree.unmount());
   });
   it("[review Codexa] po upływie planowanego wtorku BEZ znacznika: „czeka na potwierdzenie wysyłki”, nie „14 dni od wysyłki”", () => {
-    vi.setSystemTime(new Date("2026-10-07T10:00:00"));
+    vi.setSystemTime(new Date("2027-04-07T10:00:00"));
     try {
-      const tree = render(<PageDashboard {...dashProps} sends={[own]} />);
+      const tree = render(<PageDashboard {...dashProps} sends={[ownA]} />);
       const out = text(tree);
-      expect(out).toContain("mailing planowany na 06.10.2026 — czeka na potwierdzenie wysyłki e-maila · przewidywany termin odczytu 20.10.2026 (14 dni od mailingu)");
+      expect(out).toContain("mailing planowany na 06.04.2027 — czeka na potwierdzenie wysyłki e-maila · przewidywany termin odczytu 20.04.2027 (14 dni od mailingu)");
       expect(out).not.toContain("14 dni od wysyłki e-maila do kupca");
       act(() => tree.unmount());
-    } finally { vi.setSystemTime(new Date("2026-09-28T10:00:00")); }
+    } finally { vi.setSystemTime(new Date(AFTER_NOW)); }
   });
   it("[review Codexa] znacznik YYYY-MM-DD nie cofa się o dzień w strefie na zachód od UTC", () => {
     const orig = process.env.TZ; process.env.TZ = "America/New_York";
     try {
-      expect(new Date("2026-09-22").getDate()).toBe(21); // środowisko honoruje TZ: północ UTC = 21.09 w Nowym Jorku
-      const sent = { ...own, id: "a3", sendDate: "2026-09-15", mailingSentAt: "2026-09-22" };
+      expect(new Date("2027-03-22").getDate()).toBe(21); // środowisko honoruje TZ: północ UTC = 21.03 w Nowym Jorku
+      const sent = { ...ownA, id: "a3", sendDate: "2027-03-15", mailingSentAt: "2027-03-22" };
       const tree = render(<PageDashboard {...dashProps} sends={[sent]} />);
-      expect(text(tree)).toContain("czeka na otwarcie do 06.10.2026 — 14 dni od wysyłki e-maila do kupca (22.09.2026)");
+      expect(text(tree)).toContain("czeka na otwarcie do 05.04.2027 — 14 dni od wysyłki e-maila do kupca (22.03.2027)");
       act(() => tree.unmount());
     } finally { if (orig === undefined) delete process.env.TZ; else process.env.TZ = orig; }
   });
   it("[review Codexa] zmiana miesiąca i koniec czasu letniego: 24.10 + 14 dni = 07.11", () => {
-    const sent = { ...own, id: "a4", sendDate: "2026-10-20", createdAt: "2026-10-20T10:00:00", mailingSentAt: "2026-10-24" };
-    vi.setSystemTime(new Date("2026-10-26T10:00:00"));
+    const sent = { ...ownA, id: "a4", sendDate: "2027-10-20", createdAt: "2027-10-20T10:00:00", mailingSentAt: "2027-10-24" };
+    vi.setSystemTime(new Date("2027-10-26T10:00:00"));
     try {
       const tree = render(<PageDashboard {...dashProps} sends={[sent]} />);
-      expect(text(tree)).toContain("czeka na otwarcie do 07.11.2026 — 14 dni od wysyłki e-maila do kupca (24.10.2026)");
+      expect(text(tree)).toContain("czeka na otwarcie do 07.11.2027 — 14 dni od wysyłki e-maila do kupca (24.10.2027)");
       act(() => tree.unmount());
-    } finally { vi.setSystemTime(new Date("2026-09-28T10:00:00")); }
+    } finally { vi.setSystemTime(new Date(AFTER_NOW)); }
   });
   it("[review Codexa] brak sendDate: kotwica sentAt jak w RPC (nie „dziś”)", () => {
-    const sent = { ...own, id: "a5", sendDate: undefined, sentAt: "2026-08-20T10:00:00Z", createdAt: "2026-09-20T10:00:00" };
+    const sent = { ...ownA, id: "a5", sendDate: undefined, sentAt: "2027-02-20T10:00:00Z", createdAt: "2027-03-20T10:00:00" };
     const tree = render(<PageDashboard {...dashProps} sends={[sent]} />);
-    // 20.08 → pierwszy wtorek września = 01.09 (już minął, bez znacznika) → czeka na potwierdzenie, termin 15.09
-    expect(text(tree)).toContain("mailing planowany na 01.09.2026 — czeka na potwierdzenie wysyłki e-maila · przewidywany termin odczytu 15.09.2026");
+    // 20.02 → pierwszy wtorek marca = 02.03 (już minął, bez znacznika) → czeka na potwierdzenie, termin 16.03
+    expect(text(tree)).toContain("mailing planowany na 02.03.2027 — czeka na potwierdzenie wysyłki e-maila · przewidywany termin odczytu 16.03.2027");
     act(() => tree.unmount());
   });
+});
+
+// [fix/preconnect-reservation-hold] W trakcie wstrzymania ekran podaje prawdziwy termin (ostatni dzień włącznie),
+// a nie „14 dni”. Oczekiwane daty liczymy z modułu terminu, żeby test był dobry dla obu wariantów pytania o 1 lutego.
+describe("PageDashboard — wstrzymanie zwalniania rezerwacji do 31.01.2027", () => {
+  const fmt = (d) => `${String(d.getDate()).padStart(2, "0")}.${String(d.getMonth() + 1).padStart(2, "0")}.${d.getFullYear()}`;
+  const holdLast = fmt(readLastDay(new Date(2026, 11, 1)));
+  beforeAll(() => vi.setSystemTime(new Date("2026-12-03T10:00:00")));
+  afterAll(() => vi.setSystemTime(new Date("2026-09-28T10:00:00")));
+
+  it("termin wstrzymania to 31.01.2027 (albo 14.02.2027 w wariancie z dodatkowymi 14 dniami)", () => {
+    expect(["31.01.2027", "14.02.2027"]).toContain(holdLast);
+  });
+  it("po realnym mailingu 01.12: czeka do końca wstrzymania włącznie, bez „14 dni”", () => {
+    const sent = { ...own, id: "h1", sendDate: "2026-11-25", createdAt: "2026-11-25T10:00:00", mailingSentAt: "2026-12-01" };
+    const tree = render(<PageDashboard {...dashProps} sends={[sent]} />);
+    const out = text(tree);
+    expect(out).toContain(`czeka na otwarcie do ${holdLast} włącznie · e-mail do kupca wysłany 01.12.2026`);
+    expect(out).not.toContain("15.12.2026");
+    expect(out).not.toContain("14 dni od wysyłki");
+    act(() => tree.unmount());
+  });
+  it("EN: ten sam termin", () => {
+    const sent = { ...own, id: "h2", sendDate: "2026-11-25", createdAt: "2026-11-25T10:00:00", mailingSentAt: "2026-12-01" };
+    const tree = render(<PageDashboard {...dashProps} sends={[sent]} />, "en");
+    const out = text(tree);
+    expect(out).toContain(`awaiting open until ${holdLast} inclusive · e-mail to the buyer sent on 01.12.2026`);
+    expect(out).not.toContain("14 days from");
+    act(() => tree.unmount());
+  });
+  it("zaplanowana na pierwszy wtorek stycznia (05.01.2027): też do końca wstrzymania", () => {
+    const planned = { ...own, id: "h3", sendDate: "2026-12-03", createdAt: "2026-12-03T09:00:00" };
+    const tree = render(<PageDashboard {...dashProps} sends={[planned]} />);
+    expect(text(tree)).toContain(`planowany e-mail do kupca 05.01.2027 (pierwszy wtorek miesiąca) · czeka na otwarcie do ${holdLast} włącznie`);
+    act(() => tree.unmount());
+  });
+  it("mailing 02.02.2027 (po końcu wstrzymania): zwykłe 14 dni, czyli do 15.02.2027 włącznie", () => {
+    vi.setSystemTime(new Date("2027-01-11T10:00:00"));
+    try {
+      const planned = { ...own, id: "h4", sendDate: "2027-01-10", createdAt: "2027-01-10T09:00:00" };
+      const tree = render(<PageDashboard {...dashProps} sends={[planned]} />);
+      expect(text(tree)).toContain("planowany e-mail do kupca 02.02.2027 (pierwszy wtorek miesiąca) · czeka na otwarcie do 15.02.2027 włącznie");
+      act(() => tree.unmount());
+    } finally { vi.setSystemTime(new Date("2026-12-03T10:00:00")); }
+  });
+});
+
+describe("PageDashboard — aktywność", () => {
   it("aktywność dashboardu liczy tylko własne wysyłki (30 dni)", () => {
     const tree = render(<PageDashboard {...dashProps} sends={[own, ...others.map((o) => ({ ...o, createdAt: "2026-09-25T10:00:00" }))]} />);
     const out = text(tree);
